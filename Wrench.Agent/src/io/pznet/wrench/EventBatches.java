@@ -18,7 +18,6 @@ final class EventBatches {
     record Boundary(String method, List<String> flushBefore) {
     }
 
-    // Flush before the chunk reaches erosion, collision and pathfinding, as per-square handlers ran; see CLAUDE.md.
     static final Map<String, Boundary> BOUNDARIES = Map.of(
             "LoadGridsquare", new Boundary("zombie.iso.IsoChunk#doLoadGridsquare", List.of(
                     "zombie.erosion.ErosionMain#ChunkLoaded",
