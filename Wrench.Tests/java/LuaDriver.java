@@ -3,6 +3,7 @@ import java.util.ArrayList;
 import java.util.List;
 import se.krka.kahlua.j2se.J2SEPlatform;
 import se.krka.kahlua.vm.JavaFunction;
+import se.krka.kahlua.vm.LuaCallFrame;
 import se.krka.kahlua.vm.KahluaTable;
 import se.krka.kahlua.vm.KahluaThread;
 import zombie.Lua.Event;
@@ -53,6 +54,18 @@ public final class LuaDriver {
         items.rawset(3.0, "c");
         env.rawset("Items", items);
 
+        // First results that exercise each way WrenchLua reports values: scalars, nil, several objects, too many values.
+        env.rawset("ResultsMixed", (JavaFunction) (frame, n) -> pushAll(frame, 1.5, "two", new StringBuilder("three"), null, true));
+        env.rawset("ResultsNilFirst", (JavaFunction) (frame, n) -> pushAll(frame, null, new StringBuilder("obj")));
+        env.rawset("ResultsObjects", (JavaFunction) (frame, n) -> pushAll(frame, new StringBuilder("first"), new StringBuilder("second")));
+        env.rawset("ResultsMany", (JavaFunction) (frame, n) -> {
+            for (var i = 0; i < 70; i++)
+                frame.push(i + 0.5);
+            return 70;
+        });
+        env.rawset("ResultsText", (JavaFunction) (frame, n) -> pushAll(frame, "text", 2.0));
+        env.rawset("ResultsInt", (JavaFunction) (frame, n) -> pushAll(frame, 7));
+
         env.rawset("getActivatedMods", (JavaFunction) (frame, n) -> frame.push(new ArrayList<>(activeMods)));
         env.rawset("getModInfoByID", (JavaFunction) (frame, n) -> frame.push(modInfo((String) frame.get(0))));
         env.rawset("getMyDocumentFolder", (JavaFunction) (frame, n) -> frame.push(System.getProperty("wrench.test.home")));
@@ -100,8 +113,52 @@ public final class LuaDriver {
                     return 0;
                 });
                 box.rawset("getValue", (JavaFunction) (g, k) -> g.push(box.rawget("selected")));
+                box.rawset("setValue", (JavaFunction) (g, k) -> { box.rawset("selected", g.get(1)); return 0; });
                 return f.push(box);
             });
+            page.rawset("addColorPicker", (JavaFunction) (f, m) -> {
+                var picker = newOption(dict, data, "colorpicker", (String) f.get(1), f.get(2));
+                var color = table();
+                color.rawset("r", f.get(3));
+                color.rawset("g", f.get(4));
+                color.rawset("b", f.get(5));
+                color.rawset("a", f.get(6));
+                picker.rawset("color", color);
+                picker.rawset("getValue", (JavaFunction) (g, k) -> g.push(picker.rawget("color")));
+                picker.rawset("setValue", (JavaFunction) (g, k) -> { picker.rawset("color", g.get(1)); return 0; });
+                return f.push(picker);
+            });
+            page.rawset("addMultipleTickBox", (JavaFunction) (f, m) -> {
+                var boxes = newOption(dict, data, "multipletickbox", (String) f.get(1), f.get(2));
+                var values = table();
+                boxes.rawset("values", values);
+                boxes.rawset("addTickBox", (JavaFunction) (g, k) -> {
+                    var value = table();
+                    value.rawset("name", g.get(1));
+                    value.rawset("value", g.get(2));
+                    value.rawset("isEnabled", Boolean.TRUE);
+                    values.rawset((double) (size(values) + 1), value);
+                    return 0;
+                });
+                boxes.rawset("getValue", (JavaFunction) (g, k) -> g.push(((KahluaTable) values.rawget(g.get(1))).rawget("value")));
+                boxes.rawset("setValue", (JavaFunction) (g, k) -> { ((KahluaTable) values.rawget(g.get(1))).rawset("value", g.get(2)); return 0; });
+                boxes.rawset("setEnabled", (JavaFunction) (g, k) -> {
+                    for (var i = 1; i <= size(values); i++) {
+                        var value = (KahluaTable) values.rawget((double) i);
+                        if (value.rawget("name").equals(g.get(1)))
+                            value.rawset("isEnabled", g.get(2));
+                    }
+                    return 0;
+                });
+                return f.push(boxes);
+            });
+            page.rawset("addButton", (JavaFunction) (f, m) -> {
+                var button = newOption(dict, data, "button", (String) f.get(1), f.get(2));
+                button.rawset("onclick", f.get(4));
+                button.rawset("target", f.get(5));
+                return f.push(button);
+            });
+            page.rawset("apply", (JavaFunction) (f, m) -> 0);
             pages.rawset(frame.get(1), page);
             return frame.push(page);
         });
@@ -116,6 +173,7 @@ public final class LuaDriver {
             var option = newOption(dict, data, type, (String) frame.get(1), frame.get(2));
             option.rawset(field, frame.get(valueIndex));
             option.rawset("getValue", (JavaFunction) (f, m) -> f.push(option.rawget(field)));
+            option.rawset("setValue", (JavaFunction) (f, m) -> { option.rawset(field, f.get(1)); return 0; });
             return frame.push(option);
         };
     }
@@ -127,6 +185,8 @@ public final class LuaDriver {
         option.rawset("name", name);
         data.rawset((double) (size(data) + 1), option);
         dict.rawset(id, option);
+        option.rawset("isEnabled", Boolean.TRUE);
+        option.rawset("setEnabled", (JavaFunction) (f, m) -> { option.rawset("isEnabled", f.get(1)); return 0; });
         return option;
     }
 
@@ -147,6 +207,40 @@ public final class LuaDriver {
         ((KahluaTable) dict.rawget("Enabled")).rawset("value", Boolean.FALSE);
         ((KahluaTable) dict.rawget("Mode")).rawset("selected", 1.0);
         readOptions(read);
+
+        // The player edits options and applies them, then presses the button, as MainOptions would.
+        var enabled = (KahluaTable) dict.rawget("Enabled");
+        callField(enabled, "onChange", enabled, Boolean.TRUE);
+        callField(enabled, "onChangeApply", enabled, Boolean.TRUE);
+        enabled.rawset("value", Boolean.TRUE);
+        var tint = (KahluaTable) dict.rawget("Tint");
+        var red = table();
+        red.rawset("r", 1.0);
+        red.rawset("g", 0.0);
+        red.rawset("b", 0.0);
+        red.rawset("a", 1.0);
+        callField(tint, "onChange", tint, red);
+        var flags = (KahluaTable) dict.rawget("Flags");
+        callField(flags, "onChangeApply", flags, 2.0, Boolean.TRUE);
+        callField(page, "apply", page);
+        var reset = (KahluaTable) dict.rawget("Reset");
+        callField(reset, "onclick", reset.rawget("target"), reset);
+
+        var modeValues = (KahluaTable) ((KahluaTable) dict.rawget("Mode")).rawget("values");
+        var items = new StringBuilder();
+        for (var i = 1; i <= size(modeValues); i++)
+            items.append(i == 1 ? "" : ",").append(modeValues.rawget((double) i));
+        var south = (KahluaTable) ((KahluaTable) flags.rawget("values")).rawget(2.0);
+        System.out.println("mod options state: Nickname enabled=" + ((KahluaTable) dict.rawget("Nickname")).rawget("isEnabled")
+                + " South enabled=" + south.rawget("isEnabled") + " items=" + items
+                + " speed=" + ((KahluaTable) dict.rawget("Speed")).rawget("value"));
+        readOptions(read);
+    }
+
+    private static void callField(KahluaTable table, String field, Object... args) {
+        var result = LuaManager.thread.pcall(table.rawget(field), args);
+        if (result[0] != Boolean.TRUE)
+            System.out.println(field + " failed: " + result[1]);
     }
 
     private static void readOptions(Object read) {
@@ -553,6 +647,9 @@ public final class LuaDriver {
         env.rawset("ArrayList", arrayList);
         var player = new FakePlayer();
 
+        new zombie.iso.IsoChunk(new FakeSquare("a", true), new FakeSquare("b", false), new FakeSquare("c", true)).doLoadGridsquare();
+        new Event("LoadGridsquare").trigger(null, null, new Object[] {new FakeSquare("d", true)});
+
         new Event("OnChallengeQuery").trigger(null, null, new Object[0]);
         var challenge = challenges.get(0);
         System.out.println("challenge id=" + challenge.rawget("id") + " name=" + challenge.rawget("name"));
@@ -573,6 +670,12 @@ public final class LuaDriver {
         System.out.println("Add -> " + call(challenge, "Add", 2.0, 40.0));
         var failed = LuaManager.thread.pcall(challenge.rawget("Fail"), new Object[0]);
         System.out.println("Fail -> ok=" + failed[0] + " error=" + failed[1]);
+    }
+
+    private static int pushAll(LuaCallFrame frame, Object... values) {
+        for (var value : values)
+            frame.push(value);
+        return values.length;
     }
 
     private static Object call(KahluaTable table, String name, Object... args) {
