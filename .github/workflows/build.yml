@@ -1,0 +1,75 @@
+name: Build Wrench loader
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Create a GitHub Release for a stable version on main
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.loader.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: dotnet test Wrench.Host.Tests -c Release -p:ContinuousIntegrationBuild=true
+      - run: dotnet test Wrench.Tests -c Release -p:ContinuousIntegrationBuild=true
+      - name: Package the tested loader
+        id: loader
+        run: |
+          version=$(dotnet msbuild Wrench.Host/Wrench.Host.csproj -getProperty:Version -p:Configuration=Release)
+          python3 tools/package-loader.py "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Boot the extracted ZIP with the test mods
+        run: |
+          fixture="$PWD/Wrench.Tests/bin/Release/net11.0"
+          staging=$(mktemp -d)
+          unzip -q artifacts/Wrench-*.zip -d "$staging"
+          ln -sT "$fixture/dist/mods" "$staging/wrench/mods"
+          java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision \
+            -Dwrench.test.home="$staging/home" -Dwrench.test.pzmods="$fixture/pzmods" \
+            -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" Hello
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Wrench-${{ steps.loader.outputs.version }}
+          path: artifacts/Wrench-*.zip
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: build
+    if: inputs.publish && github.ref == 'refs/heads/main' && needs.build.outputs.version != '' && !contains(needs.build.outputs.version, '-')
+    runs-on: ubuntu-latest
+    environment: publish
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Wrench-${{ needs.build.outputs.version }}
+          path: artifacts
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          gh release create "v$VERSION" "artifacts/Wrench-$VERSION.zip" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes
