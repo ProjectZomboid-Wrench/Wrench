@@ -96,6 +96,8 @@ public final class WrenchAgent {
         /** Bundled runtime first, then DOTNET_ROOT, dotnet on PATH, and the platform's default install location. */
         static Path locate(Path agentDir) throws Exception {
             var candidates = new java.util.ArrayList<Path>();
+            if (agentDir.getParent() != null && agentDir.getParent().endsWith("versions"))
+                candidates.add(agentDir.getParent().getParent().resolve("runtime"));
             candidates.add(agentDir.resolve("runtime"));
             var env = System.getenv("DOTNET_ROOT");
             if (env != null && !env.isBlank())
@@ -111,10 +113,30 @@ public final class WrenchAgent {
                 for (var p : new String[] {"/usr/share/dotnet", "/usr/lib/dotnet", "/usr/lib64/dotnet"})
                     candidates.add(Path.of(p));
 
+            // Stable installs must not accidentally select a preview SDK from the user's PATH.
             for (var candidate : candidates)
-                if (Files.isDirectory(candidate.resolve("host").resolve("fxr")))
-                    return candidate;
+                if (supportsRuntime(candidate, false))
+                    return candidate.toRealPath();
+            // Direct-agent development builds may target an RC, unlike managed stable releases.
+            if (agentDir.getParent() == null || !agentDir.getParent().endsWith("versions"))
+                for (var candidate : candidates)
+                    if (supportsRuntime(candidate, true))
+                        return candidate.toRealPath();
             throw new IllegalStateException("No .NET runtime found. Tried: " + candidates);
+        }
+
+        private static boolean supportsRuntime(Path root, boolean preview) throws Exception {
+            var app = root.resolve("shared/Microsoft.NETCore.App");
+            if (!Files.isDirectory(app) || !Files.isDirectory(root.resolve("host/fxr"))) return false;
+            try (var versions = Files.list(app)) {
+                return versions.anyMatch(v -> {
+                    var version = v.getFileName().toString();
+                    if (!version.matches(preview ? "11[.]0[.][0-9]+-.+" : "11[.]0[.][0-9]+")) return false;
+                    var library = DotnetHost.WINDOWS ? "hostfxr.dll" : DotnetHost.MAC ? "libhostfxr.dylib" : "libhostfxr.so";
+                    return Files.isRegularFile(v.resolve("System.Private.CoreLib.dll"))
+                            && Files.isRegularFile(root.resolve("host/fxr").resolve(version).resolve(library));
+                });
+            }
         }
 
         private static Path fromPath() throws Exception {

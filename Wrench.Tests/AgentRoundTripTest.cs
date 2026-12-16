@@ -245,7 +245,9 @@ public class AgentRoundTripTest
     {
         var output = RunHello();
 
-        StringAssert.Contains(output, "WrenchHost.version=0.1.0");
+        var staged = Path.Combine(AppContext.BaseDirectory, "dist", "host", "Wrench.Host.dll");
+        var version = FileVersionInfo.GetVersionInfo(staged).ProductVersion!.Split('+')[0];
+        StringAssert.Contains(output, $"WrenchHost.version={version}");
     }
 
     [TestMethod]

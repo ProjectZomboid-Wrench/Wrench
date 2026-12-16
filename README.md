@@ -45,7 +45,7 @@ dotnet test Wrench.sln
 
 ## Installing into Project Zomboid (Linux)
 
-These are development install steps. The planned player install, a bootstrap agent that loads and updates Wrench from the Steam Workshop plus an installer, is in [docs/distribution.md](docs/distribution.md).
+These are development install steps. For the installer prototype and signed GitHub updates, see [installer/README.md](installer/README.md).
 
 1. Copy `Wrench.Tests/bin/<Configuration>/net11.0/dist/` to `projectzomboid/wrench/`.
 2. Bundle a .NET runtime at `wrench/runtime/` (`host/` and `shared/` from a .NET install), since Steam may not expose the system one.
