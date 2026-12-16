@@ -81,6 +81,6 @@ if grep -qi 'javaagent:.*wrench' ProjectZomboid64.json 2>/dev/null; then
 fi
 echo "Steam launch options for Project Zomboid: $launch"
 if read -r -p 'Exit Steam first. Back up and adjust the Steam profile now? [y/N] ' answer && [[ $answer == [yY] ]]; then
-    jre64/bin/java -cp wrench/wrench-bootstrap.jar io.pznet.wrench.boot.SteamOptions "${STEAM_PROFILE:-$steam}" "$launch" ||
-        { echo 'Set the options manually in Steam Properties.' >&2; exit 1; }
+    jre64/bin/java -cp "$here/wrench-bootstrap.jar" io.pznet.wrench.boot.SteamOptions "${STEAM_PROFILE:-$steam}" "$launch" ||
+        { echo 'In Steam Properties insert the agent before an existing -- or use the full options above.' >&2; exit 1; }
 fi

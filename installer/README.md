@@ -1,6 +1,6 @@
 # Wrench installer and update prototype
 
-Target native Linux x64 and Windows x64, client and dedicated server. Steam Deck, Proton and macOS are out of scope. The client launcher and server scripts are separate entry points. Installing the agent on a server does not supply missing multiplayer features, mod authorisation or network action support.
+Target native Linux x64 and Windows x64, client and dedicated server. Steam Deck, Proton and macOS are out of scope. Steam launches the client directly. Dedicated servers use separate scripts. Installing the agent on a server does not supply missing multiplayer features, mod authorisation or network action support.
 
 ## Ownership
 
@@ -30,21 +30,28 @@ The optional Steam setting is `-javaagent:wrench/wrench-bootstrap.jar --`. The d
 
 Run WrenchSetup.exe as the player. Choose the game client or dedicated server and select the directory containing jre64 plus ProjectZomboid64.exe or StartServer64.bat. The installer uses Windows PowerShell and needs write access to that directory. It preserves any existing bootstrap.
 
-For normal Steam client launch, the proposed setting is:
+For Steam Normal Launch use `-agentpath:wrench/wrench-agent.dll --`. The small x64 JVM agent loads the bundled `jre64/bin/instrument.dll` relative to the game executable with dependency lookup restricted to that DLL directory and System32. It forwards JVM startup to the instrumentation entry point with `wrench/wrench-bootstrap.jar`. No wrapper executable or PATH change is needed for the client.
 
-```text
-"<game>\wrench\WrenchLaunch.exe" %command% -javaagent:wrench/wrench-bootstrap.jar --
-```
+The dedicated entry point is `wrench\start-wrench.cmd`, which sets a process-local PATH and JDK_JAVA_OPTIONS. Confirm the actual server distribution uses StartServer64.bat and honors JDK_JAVA_OPTIONS before release.
 
-The small NSIS wrapper sets PATH for its child process, placing the bundled jre64/bin and jre64/bin/server first. This lets the Windows loader look up the dependencies of instrument.dll in the game's own JRE. It requires no additional DLL in the game root. The dedicated entry point is `wrench\start-wrench.cmd`, which sets a process-local PATH and JDK_JAVA_OPTIONS. Confirm the actual server distribution uses StartServer64.bat and honors JDK_JAVA_OPTIONS before release.
+**Windows validation gate.** Test on Windows with Steam Normal Launch, a non-default library with spaces, a restricted PowerShell policy, missing .NET and a dedicated server. Verify actual host attachment and DLL paths, both alone and alongside ZombieBuddy. Alternate Launch passes Steam arguments to the game and is outside this setup.
 
-**Windows validation gate.** The installer cross-compiles on Linux. Test it on Windows with Steam's ordinary launch, a non-default library with spaces, an existing launch option, a restricted PowerShell policy, missing .NET and a dedicated server. Verify actual host attachment and DLL paths. If the launcher ignores the inherited PATH, record the missing dependency with Process Monitor before implementing a native shim. A fallback shim would load only the game's own dependencies from explicit paths and forward to the JRE instrumentation agent. Alternate launch has not been tested.
+### Sharing Steam options with ZombieBuddy
+
+Keep both agents before a single `--` and game flags after it. For an existing [ZombieBuddy Steam install](https://github.com/zed-0xff/ZombieBuddy/blob/master/doc/Installation.md), the expected combined settings are
+
+| Platform | Steam Normal Launch with optional debug flag |
+| --- | --- |
+| Windows | `-agentlib:zbNative -agentpath:wrench/wrench-agent.dll -- -debug` |
+| Linux | `-javaagent:ZombieBuddy.jar -javaagent:wrench/wrench-bootstrap.jar -- -debug` |
+
+If ZombieBuddy is already in the launcher JSON, leave it there and add only Wrench in Steam. The installer preserves recognised ZombieBuddy arguments including simple policy or verbosity settings. For other JVM flags merge manually. Launch option tests cover the argument layout. Both agents still need a joint in-game test for Java class loading and overlapping hooks.
 
 ### Steam settings and removal
 
 The installer offers an opt-in change to the selected profile's Software/Valve/Steam/apps/108600/LaunchOptions. It makes a timestamped backup, keeps ordinary game arguments, and declines ambiguous profile selection, existing command wrappers and unknown settings formats. Use Steam Properties for those cases. Windows uses the Steam registry path. No Steam configuration is required on a dedicated server.
 
-To uninstall, remove the added launch prefix in Steam Properties or revert the single JSON argument, stop using the server wrapper, then remove installer files from wrench after the game exits. Keep user mods and private settings. Restoring an old full profile backup can overwrite unrelated Steam changes.
+To uninstall, remove only the Wrench agent in Steam Properties (keep `--` if other JVM arguments remain) or revert the single JSON argument, stop using the server wrapper, then remove installer files from wrench after the game exits. Keep user mods and private settings. Restoring an old full profile backup can overwrite unrelated Steam changes.
 
 ## Startup and recovery
 
@@ -58,7 +65,7 @@ To uninstall, remove the added launch prefix in Steam Properties or revert the s
 
 ## Build and distribution
 
-Build Wrench.Tests in Release first, then package the corresponding ZIP with tools/package-loader.py. Build installers on Linux with a JDK supporting release 22, OpenSSL 3, Python 3 and NSIS (makensis).
+Build Wrench.Tests in Release first, then package the corresponding ZIP with tools/package-loader.py. Build installers on Linux with a JDK supporting release 22, OpenSSL 3, Python 3, MinGW-w64 (x86_64-w64-mingw32-gcc) and NSIS (makensis).
 
 ```sh
 tools/test-bootstrap.sh artifacts/Wrench-X.Y.Z.zip

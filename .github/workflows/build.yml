@@ -56,7 +56,7 @@ jobs:
           PUBLISH: ${{ inputs.publish }}
         run: |
           sudo apt-get update
-          sudo apt-get install -y nsis
+          sudo apt-get install -y nsis gcc-mingw-w64-x86-64
           if [[ -z "$PUBLIC_KEY" ]]; then
             if [[ "$PUBLISH" == true ]]; then
               echo "Set WRENCH_RELEASE_PUBLIC_KEY before publishing." >&2

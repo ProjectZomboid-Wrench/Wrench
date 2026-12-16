@@ -42,24 +42,52 @@ public final class SteamOptions {
             }
         }
         if (end < 0 || !stack.isEmpty() || section != null) throw new IOException("Missing or invalid Steam app entry");
-        var escaped = launch.replace("\\", "\\\\").replace("\"", "\\\"");
-        if (old.equals(escaped) || old.startsWith(escaped + " ")) return original;
-        if (old.contains("%command%") || old.contains("-javaagent") || old.contains("--") || old.contains("wrench"))
-            throw new IOException("Existing wrapper or JVM options. Merge manually in Steam.");
-        var value = "\t".repeat(TARGET.size()) + "\"LaunchOptions\"\t\t\"" + escaped
-                + (old.isBlank() ? "" : " " + old) + "\"";
+        String merged = merge(old, launch);
+        if (merged.equals(old)) return original;
+        var value = "\t".repeat(TARGET.size()) + "\"LaunchOptions\"\t\t\"" + merged + "\"";
         if (option < 0) lines.add(end, value);
         else lines.set(option, value);
         return String.join(newline, lines);
     }
 
+    // Work on the VDF-escaped text so existing game arguments retain their exact spelling.
+    private static String merge(String old, String launch) throws IOException {
+        if (!launch.equals("-agentpath:wrench/wrench-agent.dll --")
+                && !launch.equals("-javaagent:wrench/wrench-bootstrap.jar --"))
+            throw new IOException("Unexpected Wrench launch option");
+        String agent = launch.substring(0, launch.length() - " --".length());
+        var separator = Pattern.compile("(?<!\\S)--(?!\\S)").matcher(old);
+        int split = separator.find() ? separator.start() : -1;
+        String lower = old.toLowerCase(Locale.ROOT);
+        if (lower.contains("%command%") || (split >= 0 && separator.find()))
+            throw new IOException("Ambiguous launch options. Merge manually in Steam.");
+        if (split < 0) {
+            if (lower.matches(".*-(javaagent|agentlib|agentpath):.*") || lower.contains("--"))
+                throw new IOException("Missing JVM separator. Merge manually in Steam.");
+            return old.isBlank() ? launch : launch + " " + old;
+        }
+
+        String prefix = old.substring(0, split).strip();
+        String remaining = old.substring(split);
+        boolean installed = false;
+        for (String flag : prefix.split("\\s+")) {
+            if (flag.equals(agent) && !installed) installed = true;
+            else if (!flag.matches("(-agentlib:zbNative|-javaagent:ZombieBuddy[.]jar)(=[A-Za-z0-9.,_=-]+)?"))
+                throw new IOException("Unknown or duplicate JVM option. Merge manually in Steam.");
+        }
+        if (remaining.matches(".*-(javaagent|agentlib|agentpath):.*"))
+            throw new IOException("Agent after JVM separator. Merge manually in Steam.");
+        return installed ? old : old.substring(0, split) + agent + " " + remaining;
+    }
+
     public static void main(String[] args) throws Exception {
         var root = Path.of(args[0]);
-        var launch = args[1].equals("launcher") ? "\"" + Path.of("WrenchLaunch.exe").toAbsolutePath() + "\" %command% -javaagent:wrench/wrench-bootstrap.jar --" : args[1];
+        var launch = args[1];
         var configJson = Path.of("../ProjectZomboid64.json");
-        if (args[1].equals("launcher") && Files.exists(configJson)
-                && Files.readString(configJson).toLowerCase(Locale.ROOT).contains("javaagent:wrench"))
-            throw new IOException("Existing agent in ProjectZomboid64.json. Remove duplicate JVM flags first.");
+        if (launch.startsWith("-agentpath:") && Files.exists(configJson)
+                && Files.readString(configJson).toLowerCase(Locale.ROOT)
+                        .matches("(?s).*-(javaagent|agentpath):[^\"\\r\\n]*wrench.*"))
+            throw new IOException("Existing Wrench agent in ProjectZomboid64.json. Check for duplicate JVM flags.");
         if (ProcessHandle.allProcesses().anyMatch(p -> p.info().command()
                 .map(cmd -> Path.of(cmd).getFileName().toString().matches("(?i)steam([.]exe)?")).orElse(false)))
             throw new IOException("Exit Steam before editing launch options");

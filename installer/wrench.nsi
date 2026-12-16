@@ -51,14 +51,15 @@ Section
     File "start-wrench.cmd"
     MessageBox MB_OK "Launch the dedicated server with wrench\start-wrench.cmd."
   ${Else}
-    File "WrenchLaunch.exe"
-    StrCpy $1 '"$INSTDIR\wrench\WrenchLaunch.exe" %command% -javaagent:wrench/wrench-bootstrap.jar --'
-    MessageBox MB_YESNO|MB_DEFBUTTON2 'Exit Steam first. Back up and adjust Project Zomboid launch options? $\r$\n$1' IDNO manual
-    nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -cp "wrench-bootstrap.jar" io.pznet.wrench.boot.SteamOptions "$Steam" launcher'
+    File "wrench-agent.dll"
+    StrCpy $1 '-agentpath:wrench/wrench-agent.dll --'
+    MessageBox MB_YESNO|MB_DEFBUTTON2 'Exit Steam first. Back up and add Wrench to Normal Launch? Existing ZombieBuddy options will be kept. $\r$\n$1' IDNO manual
+    File "/oname=$PLUGINSDIR\options.jar" "wrench-bootstrap.jar"
+    nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -cp "$PLUGINSDIR\options.jar" io.pznet.wrench.boot.SteamOptions "$Steam" "$1"'
     Pop $0
     StrCmp $0 0 done
 manual:
-    MessageBox MB_OK 'Set Steam launch options manually to $\r$\n$1'
+    MessageBox MB_OK 'Check Steam and ProjectZomboid64.json for duplicates. Insert the agent before an existing -- or use $\r$\n$1'
   ${EndIf}
   Goto done
 invalid:

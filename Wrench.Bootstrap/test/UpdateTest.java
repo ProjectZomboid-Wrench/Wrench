@@ -54,6 +54,18 @@ public final class UpdateTest {
         rejects(() -> SteamOptions.edit(profile.replace("-debug", "%command%"), launch));
         rejects(() -> SteamOptions.edit(profile.replace("108600", "1"), launch));
         require(SteamOptions.edit(profile.replace("\n","\r\n"), launch).equals(result.replace("\n","\r\n")));
+        var windows = "-agentpath:wrench/wrench-agent.dll --";
+        for (String buddy : new String[]{"-agentlib:zbNative=policy=deny-new", "-javaagent:ZombieBuddy.jar=verbosity=1"}) {
+            String flags = buddy.startsWith("-agentlib") ? windows : launch;
+            String existing = profile.replace("-debug", buddy + " -- -debug");
+            String both = SteamOptions.edit(existing, flags);
+            require(both.contains(buddy + " " + flags + " -debug"));
+            require(SteamOptions.edit(both, flags).equals(both));
+            rejects(() -> SteamOptions.edit(profile.replace("-debug", buddy), flags));
+        }
+        for (String unsafe : new String[]{"-agentlib:other --", "-javaagent:old.jar --", "-- --",
+                "-agentlib:zbNative -- --", "-debug --", "-- -agentlib:zbNative"})
+            rejects(() -> SteamOptions.edit(profile.replace("-debug", unsafe), windows));
         System.out.println("PASS profile scoping, existing options, duplicate installs and CRLF");
 
         var launched = new AtomicBoolean();
