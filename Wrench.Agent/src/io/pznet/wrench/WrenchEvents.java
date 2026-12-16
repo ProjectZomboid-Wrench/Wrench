@@ -40,6 +40,15 @@ public final class WrenchEvents {
         var id = (afterLua ? AFTER : BEFORE).get(name);
         if (id == null)
             return;
+        // Install before mod discovery and patch callbacks on every boot, including Lua reloads.
+        if (!afterLua && name.equals("OnGameBoot")) {
+            try {
+                WrenchLua.installGlue();
+            } catch (Exception | LinkageError e) {
+                // A compiler mismatch must not prevent the host from announcing itself or loading mods.
+                System.err.println("[Wrench] Failed to install Lua glue: " + e);
+            }
+        }
         try {
             // Host hooks don't take arguments.
             WrenchNative.onLuaEvent(id, afterLua ? WrenchLua.encode(args == null ? new Object[0] : args) : null, afterLua);

@@ -631,6 +631,12 @@ public final class LuaDriver {
         new Event("OnGameBoot").trigger(null, null, new Object[] {"hi", 42, null, new StringBuilder("sb")});
     }
 
+    public static void checkGlue() {
+        if (LuaManager.env.rawget("WrenchClosure") instanceof se.krka.kahlua.vm.LuaClosure closure
+                && closure.env() == LuaManager.env)
+            System.out.println("WrenchClosure installed in current state");
+    }
+
     public static void run() {
         var env = LuaManager.env;
         var host = (KahluaTable) env.rawget("WrenchHost");

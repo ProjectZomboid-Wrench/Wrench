@@ -33,7 +33,6 @@ files = {
     "wrench/host/Wrench.Host.runtimeconfig.json": host / "Wrench.Host.runtimeconfig.json",
     "mods/Wrench/42/mod.info": metamod / "42/mod.info",
     "mods/Wrench/common/media/lua/client/WrenchCheck.lua": metamod / "common/media/lua/client/WrenchCheck.lua",
-    "mods/Wrench/common/media/lua/shared/WrenchClosure.lua": metamod / "common/media/lua/shared/WrenchClosure.lua",
 }
 for jar in libraries.split()[1:]:
     files[f"wrench/{jar}"] = dist / jar
