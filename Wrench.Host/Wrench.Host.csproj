@@ -8,6 +8,7 @@
         <!-- Emits Wrench.Host.runtimeconfig.json and copies dependencies, as hostfxr needs to load it as a component. -->
         <EnableDynamicLoading>true</EnableDynamicLoading>
         <Version>0.1.0-prerelease.1</Version>
+        <Version Condition="'$(WrenchPreviewVersion)' != ''">$(WrenchPreviewVersion)</Version>
     </PropertyGroup>
 
     <ItemGroup>

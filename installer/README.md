@@ -87,6 +87,16 @@ tools/build-installers.sh
 
 For the bootstrap tests on a development machine with only a preview SDK, point WRENCH_TEST_RUNTIME at a stable .NET 11 root. The test generates a temporary key and uses synthetic versions for ordering, staging and rollback. Its final handoff runs the packaged loader with Wrench's Java fixture. Never distribute installers built with test keys.
 
-The release workflow requires an Ed25519 public PEM in the repository variable WRENCH_RELEASE_PUBLIC_KEY and a matching private PEM in the protected publish environment secret WRENCH_RELEASE_SIGNING_KEY. Keep a stable key across releases. Only the release job signs the archive. It checks that the installer bootstrap accepts the release before publishing. A preview build with no public key uses a throwaway key for compilation only. The release assets are Wrench-X.Y.Z.zip, wrench.release, WrenchSetup-linux-x64.tar.gz and WrenchSetup.exe. Windows Authenticode signing remains separate work.
+### GitHub Actions previews
+
+Pull requests to main and manual runs with Publish disabled produce a `Wrench-0.0.<run number>-preview` artifact. Download and extract it, then run WrenchSetup.exe or unpack WrenchSetup-linux-x64.tar.gz. Both installers include the tested loader signed with a disposable key for that build. They still need internet access if the .NET runtime is missing. CI extracts both installers and checks their bootstraps can install their embedded payloads.
+
+Use previews only on a fresh test installation or VM snapshot. Each build has its own key, so a previous bootstrap cannot verify another preview or a production update. Restore the snapshot before switching builds. Do not redistribute previews.
+
+### Stable releases
+
+Set a stable X.Y.Z version in Wrench.Host and configure an Ed25519 public PEM in the repository variable WRENCH_RELEASE_PUBLIC_KEY and the matching private PEM in the protected publish environment secret WRENCH_RELEASE_SIGNING_KEY. Keep the same key across releases. Run **Build Wrench loader** on main with **Publish** enabled. Only the release job uses the production signing key. It compares the bootstraps in both installers and verifies that they accept the signed loader before creating the GitHub Release.
+
+The release assets are Wrench-X.Y.Z.zip, wrench.release, WrenchSetup-linux-x64.tar.gz and WrenchSetup.exe. Stable installers fetch the signed loader from GitHub. Windows Authenticode signing remains separate work.
 
 Refresh pinned runtime URLs and SHA-512 values from [Microsoft's .NET 11 release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json). Select dotnet-runtime for linux-x64 (.tar.gz) or win-x64 (.zip). The current pin is 11.0.1. The [Microsoft installation guide](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-install-script) describes runtime-only installation. The core updater does not patch private runtimes. Plan a separate maintenance policy for runtime servicing.
