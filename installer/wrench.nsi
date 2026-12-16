@@ -6,6 +6,8 @@ SetCompressor /SOLID lzma
 !include LogicLib.nsh
 !include x64.nsh
 !include Sections.nsh
+!include StrFunc.nsh
+${Using:StrFunc} StrRep
 Var Steam
 Var Mode
 Page components
@@ -37,12 +39,21 @@ Section
   File "/oname=$PLUGINSDIR\runtime.ps1" "runtime.ps1"
   SetOutPath "$INSTDIR"
   ${DisableX64FSRedirection}
-  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -File "$PLUGINSDIR\runtime.ps1"'
+  nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File "$PLUGINSDIR\runtime.ps1"'
   Pop $0
   ${EnableX64FSRedirection}
   StrCmp $0 0 +2
     Goto failed
+!ifdef BUNDLED_LOADER
+  ; Test a signed release before it is available on GitHub.
+  SetOutPath "$PLUGINSDIR\release"
+  File "wrench.release"
+  File "Wrench-${BUNDLED_LOADER}.zip"
+  SetOutPath "$INSTDIR"
+  nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -jar "wrench\wrench-bootstrap.jar" install "$PLUGINSDIR\release"'
+!else
   nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -jar "wrench\wrench-bootstrap.jar" install'
+!endif
   Pop $0
   StrCmp $0 0 +2
     Goto failed
@@ -76,6 +87,12 @@ Function .onInit
     Abort
   ${EndIf}
   ReadRegStr $Steam HKCU "Software\Valve\Steam" "SteamPath"
+  ; Steam can store forward slashes, which NSIS rejects on the directory page.
+  ${StrRep} $Steam "$Steam" "/" "\"
+  StrCpy $0 "$Steam" 1 -1
+  ${If} $0 == "\"
+    StrCpy $Steam "$Steam" -1
+  ${EndIf}
   StrCpy $INSTDIR "$Steam\steamapps\common\ProjectZomboid"
   StrCpy $Mode "client"
 FunctionEnd

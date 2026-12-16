@@ -34,7 +34,19 @@ For Steam Normal Launch use `-agentpath:wrench/wrench-agent.dll --`. The small x
 
 The dedicated entry point is `wrench\start-wrench.cmd`, which sets a process-local PATH and JDK_JAVA_OPTIONS. Confirm the actual server distribution uses StartServer64.bat and honors JDK_JAVA_OPTIONS before release.
 
-**Windows validation gate.** Test on Windows with Steam Normal Launch, a non-default library with spaces, a restricted PowerShell policy, missing .NET and a dedicated server. Verify actual host attachment and DLL paths, both alone and alongside ZombieBuddy. Alternate Launch passes Steam arguments to the game and is outside this setup.
+#### Windows launch verification
+
+On 16 December 2026 a Windows 11 x64 VM with the game's Java 25.0.5.1 reproduced two separate startup failures. First, Windows could not resolve `VCRUNTIME140_1.dll` while loading the JVM. Installing the [Microsoft x64 Visual C++ Redistributable](https://aka.ms/vc14/vc_redist.x64.exe) resolved that failure. Then the native launcher found `instrument.dll` but failed to resolve `java.dll` and `jli.dll`. Process Monitor showed that neither dependency search included `jre64\bin`.
+
+| Test | Observed result |
+| --- | --- |
+| Probe in JSON via `-javaagent`, with `jre64\bin` and `jre64\bin\server` prepended to the command prompt's PATH | Both game logs and the probe result appeared. |
+| Steam Normal Launch via `-agentpath:wrench/wrench-agent.dll --`, with the probe in place of the bootstrap JAR | The probe wrote `wrench/WrenchProbe-result.txt`, confirming Java agent startup without a wrapper or PATH edit. |
+| NSIS installer with a bundled, test-key-signed loader, followed by a direct launch of `ProjectZomboid64.exe` with the same agent flag and Mesa software rendering | Build 42.23.0 reached the main menu and displayed `Wrench 0.1.0 (.NET 11.0.1)`. This confirms managed host attachment and the Lua menu hook. |
+
+**After testing**, remove the diagnostic `wrench/wrench-bootstrap.jar` before installing Wrench. The installer preserves an existing bootstrap, including a probe using that filename.
+
+**Remaining Windows checks.** Launch the full loader from Steam directly, alone and alongside ZombieBuddy. Verify the published release download, .NET provisioning on a clean system, a non-default library with spaces, a restricted PowerShell policy and dedicated server startup. Alternate Launch passes Steam arguments to the game and is outside this setup.
 
 ### Sharing Steam options with ZombieBuddy
 
