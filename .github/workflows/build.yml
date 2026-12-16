@@ -43,6 +43,7 @@ jobs:
           fixture="$PWD/Wrench.Tests/bin/Release/net11.0"
           staging=$(mktemp -d)
           unzip -q artifacts/Wrench-*.zip -d "$staging"
+          diff -r Wrench.MetaMod/Wrench "$staging/mods/Wrench"
           ln -sT "$fixture/dist/mods" "$staging/wrench/mods"
           java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision \
             -Dwrench.test.home="$staging/home" -Dwrench.test.pzmods="$fixture/pzmods" \

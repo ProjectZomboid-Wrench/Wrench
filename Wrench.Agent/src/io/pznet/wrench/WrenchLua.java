@@ -1,9 +1,11 @@
 package io.pznet.wrench;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Arrays;
+import se.krka.kahlua.luaj.compiler.LuaCompiler;
 import se.krka.kahlua.vm.KahluaTable;
 import zombie.Lua.LuaManager;
 
@@ -21,6 +23,18 @@ public final class WrenchLua {
             () -> ByteBuffer.allocateDirect(8 + 16 * MAX_RESULTS).order(ByteOrder.nativeOrder()));
 
     private WrenchLua() {
+    }
+
+    // The chunk itself is the factory. Each call captures its own managed JavaFunction in a real
+    // LuaClosure for PZ methods such as MapObjects.OnLoadWithSprite. Never reuse it across Lua states.
+    static void installGlue() throws IOException {
+        var env = LuaManager.env;
+        env.rawset("WrenchClosure", LuaCompiler.loadstring("""
+                local callback = ...
+                return function(...)
+                    return callback(...)
+                end
+                """, "WrenchClosure", env));
     }
 
     public static ByteBuffer resultBuffer() {

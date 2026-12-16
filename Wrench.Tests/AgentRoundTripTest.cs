@@ -235,6 +235,12 @@ public class AgentRoundTripTest
     }
 
     [TestMethod]
+    public void Agent_Installs_Closure_Factory_On_Boot_And_Reload()
+    {
+        Assert.AreEqual(2, Count(RunHello(), "WrenchClosure installed in current state"));
+    }
+
+    [TestMethod]
     public void Host_Announces_Itself_To_Lua_For_The_Metamod()
     {
         var output = RunHello();

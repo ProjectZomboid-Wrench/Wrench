@@ -9,9 +9,11 @@ public class Hello {
         new Event("OnMainMenuEnter").trigger(null, null, null);
         LuaDriver.trustFlow();
         LuaDriver.run();
+        LuaDriver.checkGlue();
         LuaDriver.callPatched("player0");
         LuaDriver.timedActions();
         LuaDriver.reload();
+        LuaDriver.checkGlue();
         LuaDriver.callPatched("player1");
         LuaDriver.craftOnCreate("WrenchTest.OnCreate.MakePlate");
         LuaDriver.typedCall("Typed");
