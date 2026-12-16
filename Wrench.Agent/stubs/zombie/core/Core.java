@@ -5,6 +5,9 @@ public final class Core {
         throw new UnsupportedOperationException("stub");
     }
 
+    public void quitToDesktop() {
+    }
+
     public void StartFrame() {
     }
 

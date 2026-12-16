@@ -48,10 +48,33 @@ jobs:
           java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision \
             -Dwrench.test.home="$staging/home" -Dwrench.test.pzmods="$fixture/pzmods" \
             -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" Hello
+      - name: Test signed staging, rollback and bootstrap handoff
+        run: tools/test-bootstrap.sh "artifacts/Wrench-${{ steps.loader.outputs.version }}.zip"
+      - name: Cross-build Linux and Windows installers
+        env:
+          PUBLIC_KEY: ${{ vars.WRENCH_RELEASE_PUBLIC_KEY }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          if [[ -z "$PUBLIC_KEY" ]]; then
+            if [[ "$PUBLISH" == true ]]; then
+              echo "Set WRENCH_RELEASE_PUBLIC_KEY before publishing." >&2
+              exit 1
+            fi
+            openssl genpkey -algorithm Ed25519 | openssl pkey -pubout > "$RUNNER_TEMP/release.pub"
+          else
+            printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/release.pub"
+          fi
+          tools/build-bootstrap.sh "$RUNNER_TEMP/release.pub"
+          tools/build-installers.sh
       - uses: actions/upload-artifact@v4
         with:
           name: Wrench-${{ steps.loader.outputs.version }}
-          path: artifacts/Wrench-*.zip
+          path: |
+            artifacts/Wrench-*.zip
+            artifacts/WrenchSetup.exe
+            artifacts/WrenchSetup-linux-x64.tar.gz
           if-no-files-found: error
           compression-level: 0
 
@@ -63,14 +86,35 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
       - uses: actions/download-artifact@v4
         with:
           name: Wrench-${{ needs.build.outputs.version }}
           path: artifacts
+      - name: Sign the loader and verify the installer trusts this release
+        env:
+          SIGNING_KEY: ${{ secrets.WRENCH_RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          python3 tools/sign-release.py "artifacts/Wrench-$VERSION.zip" "$key"
+          stage=$(mktemp -d)
+          tar -xzf artifacts/WrenchSetup-linux-x64.tar.gz -C "$stage" wrench-bootstrap.jar
+          java -jar "$stage/wrench-bootstrap.jar" install artifacts
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "v$VERSION" "artifacts/Wrench-$VERSION.zip" \
+            artifacts/wrench.release artifacts/WrenchSetup.exe artifacts/WrenchSetup-linux-x64.tar.gz \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes

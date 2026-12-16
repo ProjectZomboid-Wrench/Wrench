@@ -60,7 +60,7 @@ public final class WrenchPromptState extends GameState {
         if (!allow && !decline)
             return GameStateMachine.StateAction.Remain;
 
-        WrenchPermissions.decide(current.id(), allow && !decline);
+        WrenchPermissions.answer(current, allow && !decline);
         current = WrenchPermissions.next();
         armed = false;
         return current == null ? GameStateMachine.StateAction.Continue : GameStateMachine.StateAction.Remain;
@@ -87,7 +87,9 @@ public final class WrenchPromptState extends GameState {
         var centre = width / 2.0;
         var y = height * 0.22;
 
-        text.DrawStringCentre(UIFont.Medium, centre, y, "Wrench: a mod is asking for permission", 1.0, 0.8, 0.2, 1.0);
+        boolean update = current.id() == null;
+        text.DrawStringCentre(UIFont.Medium, centre, y, update ? "Wrench loader update" :
+                "Wrench: a mod is asking for permission", 1.0, 0.8, 0.2, 1.0);
         y += text.getFontHeight(UIFont.Medium) * 2.0;
         text.DrawStringCentre(UIFont.Large, centre, y, current.name(), 1.0, 1.0, 1.0, 1.0);
         y += text.getFontHeight(UIFont.Large) * 2.0;
@@ -101,9 +103,11 @@ public final class WrenchPromptState extends GameState {
         }
 
         y += text.getFontHeight(UIFont.Medium);
-        text.DrawStringCentre(UIFont.Large, centre, y, "Press Y to allow, or N to decline", 1.0, 1.0, 1.0, 1.0);
+        text.DrawStringCentre(UIFont.Large, centre, y, update ? WrenchPermissions.choices() :
+                "Press Y to allow, or N to decline", 1.0, 1.0, 1.0, 1.0);
         y += text.getFontHeight(UIFont.Large) * 2.0;
         text.DrawStringCentre(UIFont.Small, centre, y,
+                update ? "You can keep playing with the current version." :
                 "Only Wrench draws this screen, and mods can't answer it for you. You'll be asked again if the mod changes.",
                 0.6, 0.6, 0.6, 1.0);
     }

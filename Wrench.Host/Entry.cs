@@ -60,7 +60,6 @@ public static unsafe class Entry
                     (delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte, void>)&PermissionPrompt.OnPermissionDecision)
                 .Complete();
             PermissionPrompt.Initialize(runtime);
-            ReportToAgent(runtime);
 
             LuaBridge.Initialize(runtime);
             JavaClassNames.Initialize(runtime);
@@ -80,6 +79,7 @@ public static unsafe class Entry
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, () => PzMods.Sync(LuaBridge.Instance));
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot,
                 () => MainMenuVersion.Install($"Wrench {Version} ({RuntimeInformation.FrameworkDescription})"));
+            ReportToAgent(runtime);
             return Attached;
         }
         catch (Exception e)
@@ -118,8 +118,13 @@ public static unsafe class Entry
         (_vm ?? throw new InvalidOperationException("Wrench.Host isn't attached to a JVM")).GetOrAttachEnv(asDaemon: true);
 
     // Beside host/ in the shipped layout: wrench/{wrench-agent.jar, host/, mods/, runtime/}.
-    private static string ModsDirectory() =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Entry).Assembly.Location)!, "..", "mods"));
+    private static string ModsDirectory()
+    {
+        var agent = new DirectoryInfo(Path.GetDirectoryName(typeof(Entry).Assembly.Location)!).Parent!;
+        // Keep local mods outside the immutable versions/<version>/ payload.
+        var root = agent.Parent?.Name == "versions" ? agent.Parent.Parent! : agent;
+        return Path.Combine(root.FullName, "mods");
+    }
 
     [UnmanagedCallersOnly]
     private static void Hello(IntPtr env, IntPtr cls, IntPtr message)
