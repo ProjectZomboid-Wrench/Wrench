@@ -76,6 +76,7 @@ public static unsafe class Entry
             var mods = ModLoader.LoadAll(ModsDirectory());
             Log.Info($"{mods.Count} Wrench-local mod(s) loaded");
             // First: OnGameBoot follows every Lua reload, and objects from the old state must be let go before mods run.
+            LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, LuaBridge.Instance.ReleaseWrapped);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, Zomboid.Lua.LuaClass.ReleaseStale);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, AnnounceToLua);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, () => PzMods.Sync(LuaBridge.Instance));
@@ -92,7 +93,7 @@ public static unsafe class Entry
 
     // Lets Lua (notably the Wrench PZ metamod) detect the loader. Host hooks run before Lua's own OnGameBoot callbacks.
     private static void AnnounceToLua() =>
-        LuaBridge.Instance.SetHostGlobal("WrenchHost", new Dictionary<string, object?> { ["version"] = Version });
+        LuaApi.ForHost.SetGlobal("WrenchHost", new Dictionary<string, object?> { ["version"] = Version });
 
     // Lets the agent's splash say which host it's running.
     private static void ReportToAgent(JavaRuntime runtime)

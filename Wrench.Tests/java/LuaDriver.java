@@ -45,6 +45,11 @@ public final class LuaDriver {
         LuaManager.env.rawset("_G", LuaManager.env);
         var env = LuaManager.env;
 
+        env.rawset("MainScreen", table());
+        JavaFunction builder = (frame, n) -> frame.push(originalOption + " for " + frame.get(0));
+        env.rawset("LoadMainScreenPanelInt", builder);
+        env.rawset("originalBuilder", builder);
+
         env.rawset("addChallenge", (JavaFunction) (frame, n) -> {
             challenges.add((KahluaTable) frame.get(0));
             return 0;
@@ -548,7 +553,11 @@ public final class LuaDriver {
 
     /** Calls the patched functions the way PZ's UI code would. */
     public static void callPatched(String player) {
-        var menu = (KahluaTable) LuaManager.env.rawget("ContextMenuBuilder");
+        var env = LuaManager.env;
+        if (env.rawget("LoadMainScreenPanelInt") == env.rawget("originalBuilder"))
+            throw new AssertionError("Main menu builder was not wrapped");
+        System.out.println("main menu -> " + call(env, "LoadMainScreenPanelInt", player));
+        var menu = (KahluaTable) env.rawget("ContextMenuBuilder");
         System.out.println("createMenu -> " + call(menu, "createMenu", player));
         var tutorial = (KahluaTable) LuaManager.env.rawget("Tutorial1");
         System.out.println("lockDoor -> " + call(tutorial, "lockDoor", 131.0, 181.0, 0.0));

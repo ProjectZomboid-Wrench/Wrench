@@ -124,6 +124,8 @@ public class AgentRoundTripTest
     {
         var output = Run();
 
+        StringAssert.Contains(output, "main menu -> original option for player0");
+        StringAssert.Contains(output, "main menu -> reloaded original for player1");
         StringAssert.Contains(output, "createMenu -> [reloaded original, .NET option for player1]");
         Assert.IsGreaterThan(1, Count(output, "[Wrench.Tests.SampleMod] INFO: patched;"));
     }
