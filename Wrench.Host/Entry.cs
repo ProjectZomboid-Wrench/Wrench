@@ -57,6 +57,8 @@ public static unsafe class Entry
                     (delegate* unmanaged<IntPtr, IntPtr, long, IntPtr, IntPtr>)&LuaFunctions.Invoke)
                 .Add("onPermissionDecision", "(Ljava/lang/String;Z)V",
                     (delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte, void>)&PermissionPrompt.OnPermissionDecision)
+                .Add("releaseFunction", "(J)V",
+                    (delegate* unmanaged<IntPtr, IntPtr, long, void>)&LuaFunctions.Release)
                 .Complete();
             PermissionPrompt.Initialize(runtime);
             ReportToAgent(runtime);
