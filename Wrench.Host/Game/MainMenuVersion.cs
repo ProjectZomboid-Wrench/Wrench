@@ -1,15 +1,13 @@
 using Wrench.Host.Logging;
-using Wrench.Host.Lua;
+using Zomboid.Java.Ui;
+using Zomboid.Lua;
 
 namespace Wrench.Host.Game;
 
 /// <summary>Shows Wrench's version above PZ's own on the main menu.</summary>
 internal static class MainMenuVersion
 {
-    private const string LabelField = "wrenchVersionLabel";
-
     private static readonly Logger Log = Logging.Log.For("Wrench.Host");
-    private static GameObject? _original;
 
     /// <summary>
     /// Runs on every OnGameBoot. The menu is built by a Lua OnMainMenuEnter callback, after any host hook could add to
@@ -17,46 +15,48 @@ internal static class MainMenuVersion
     /// </summary>
     public static void Install(string text)
     {
-        var lua = LuaBridge.Instance;
-        if (lua.GetGlobal("LoadMainScreenPanelInt") is not GameObject builder)
+        const string builder = nameof(LuaGlobals.LoadMainScreenPanelInt);
+        var lua = LuaApi.ForHost;
+        if (lua.GetGlobal(builder) is not GameObject)
             return;
-        _original?.Dispose();
-        var original = _original = builder.Keep();
-        LuaBridge.Instance.SetHostGlobal("LoadMainScreenPanelInt", (Action<object?[]>)(args =>
+
+        lua.Wrap(builder, call =>
         {
-            lua.Call(null, original, args);
+            var result = call.CallOriginal();
+
             try
             {
-                AddLabel(lua, text);
+                AddLabel(text);
             }
             catch (Exception e)
             {
-                Log.Warn($"Couldn't add the version to the main menu: {e.Message}");
+                Log.Warn($"Couldn't add version to the main menu: {e.Message}");
             }
-        }));
+
+            return result;
+        });
     }
 
-    private static void AddLabel(ILuaHost lua, string text)
+    private static void AddLabel(string text)
     {
-        dynamic mainScreen = lua.GetGlobal("MainScreen")!;
-        dynamic screen = mainScreen.instance;
-        if (screen is null || screen[LabelField] is not null)
+        var screen = Zomboid.Lua.MainScreen.Instance;
+        if (screen is null || screen.GetLabel("wrenchVersionLabel") is not null)
             return;
 
-        dynamic font = ((dynamic)lua.GetGlobal("UIFont")!).Small;
-        dynamic textManager = lua.Call(null, lua.GetGlobal("getTextManager")!, [])[0]!;
+        var font = UIFont.Small;
+        var textManager = Zomboid.Java.Globals.GetTextManager();
         double width = textManager.MeasureStringX(font, text);
-        double height = textManager.getFontHeight(font);
-        dynamic version = screen.versionBtn;
-        double y = version is null ? (double)screen.height - height * 2 - 5 : (double)version.y - height;
-        double x = (double)screen.width / 2 - width / 2;
+        double height = textManager.GetFontHeight(font);
+        var version = screen.VersionBtn;
+        double y = version is null ? screen.Height - height * 2 - 5 : (double)version.Y - height;
+        double x = screen.Width / 2 - width / 2;
 
-        dynamic labelClass = lua.GetGlobal("ISLabel")!;
-        dynamic label = labelClass.@new(x, y, height, text, 1, 1, 1, 0.7, font, true);
-        label.initialise();
-        label.setAnchorTop(false);
-        label.setAnchorBottom(true);
-        screen.addChild(label);
-        screen[LabelField] = label;
+        var label = new ISLabel(x, y, height, text, 1, 1, 1, 0.7, font, true);
+        label.Initialise();
+        label.SetAnchorTop(false);
+        label.SetAnchorBottom(true);
+
+        screen.AddChild(label);
+        screen.SetLabel("wrenchVersionLabel", label);
     }
 }

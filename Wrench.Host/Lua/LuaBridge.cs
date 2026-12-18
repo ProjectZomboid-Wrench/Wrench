@@ -18,6 +18,7 @@ internal sealed unsafe class LuaBridge : ILuaHost
     // Calls with up to this many arguments use WrenchLua's fixed-arity entry points: no Object[], no boxed numbers.
     private const int MaxDirectArgs = 4;
     private static readonly _JMethodID[] InvokeN = new _JMethodID[MaxDirectArgs + 1];
+    private readonly List<GameObject> _wrapped = [];
 
     // Global refs to short strings (names, keys, literal arguments), so repeats don't make a Java string per use. The
     // cap bounds what run-time strings can pin; past it, and for longer strings, each use makes its own.
@@ -87,22 +88,12 @@ internal sealed unsafe class LuaBridge : ILuaHost
         return ValueBuffer.ReadOne(scope, result);
     }
 
-    public void SetGlobal(ModInstance mod, string name, object? value)
+    public void SetGlobal(ModInstance? mod, string name, object? value)
     {
         var scope = LuaScope.Current;
         using var temps = Temps.Rent(scope.Env);
         var jName = JavaString(scope.Env, name, temps);
         var jValue = ToJava(scope, value, mod, temps);
-        CallVoid(scope.Env, _setGlobal, jName, jValue);
-    }
-
-    /// <summary>Sets a global on Wrench's own behalf; values may not contain delegates, which need an owning mod.</summary>
-    public void SetHostGlobal(string name, object? value)
-    {
-        var scope = LuaScope.Current;
-        using var temps = Temps.Rent(scope.Env);
-        var jName = JavaString(scope.Env, name, temps);
-        var jValue = ToJava(scope, value, null, temps);
         CallVoid(scope.Env, _setGlobal, jName, jValue);
     }
 
@@ -282,7 +273,7 @@ internal sealed unsafe class LuaBridge : ILuaHost
         return new GameObject(scope, CallObject(scope.Env, _newTable).Value);
     }
 
-    public GameObject CreateFunction(ModInstance mod, Delegate function)
+    public GameObject CreateFunction(ModInstance? mod, Delegate function)
     {
         var scope = LuaScope.Current;
         return new GameObject(scope, NewFunction(scope.Env, mod, function).Value);
@@ -294,6 +285,13 @@ internal sealed unsafe class LuaBridge : ILuaHost
         return new GameObject(new KeptScope(), env.NewGlobalRef(new _JObject(target.Handle)).Value);
     }
 
+    public GameObject KeepWrapped(GameObject target)
+    {
+        var kept = Keep(target);
+        _wrapped.Add(kept);
+        return kept;
+    }
+
     public bool SameObject(GameObject a, GameObject b) =>
         LuaScope.Current.Env.IsSameObject(new _JObject(a.Handle), new _JObject(b.Handle));
 
@@ -302,6 +300,13 @@ internal sealed unsafe class LuaBridge : ILuaHost
         var env = LuaScope.Current.Env;
         _JValue* args = stackalloc _JValue[] { new _JValue(new _JObject(target.Handle)) };
         return env.CallStaticIntMethod(_system, _identityHashCode, args);
+    }
+
+    internal void ReleaseWrapped()
+    {
+        foreach (var original in _wrapped)
+            original.Dispose();
+        _wrapped.Clear();
     }
 
     /// <summary>Converts a .NET value for Lua. New local refs are recorded in <paramref name="temps"/>; game objects are borrowed.</summary>

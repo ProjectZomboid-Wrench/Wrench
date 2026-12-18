@@ -9,9 +9,9 @@
     <PropertyGroup>
         <WrenchPackages Condition="'$(WrenchPackages)' == ''">$(MSBuildThisFileDirectory)../packages/</WrenchPackages>
         <RestoreAdditionalProjectSources Condition="Exists('$(WrenchPackages)')">$(WrenchPackages)</RestoreAdditionalProjectSources>
-        <WrenchApiVersion Condition="'$(WrenchApiVersion)' == ''">0.1.1-prerelease.1</WrenchApiVersion>
-        <WrenchGameJavaVersion Condition="'$(WrenchGameJavaVersion)' == ''">0.1.1-prerelease.1</WrenchGameJavaVersion>
-        <WrenchGameLuaVersion Condition="'$(WrenchGameLuaVersion)' == ''">0.1.1-prerelease.1</WrenchGameLuaVersion>
+        <WrenchApiVersion Condition="'$(WrenchApiVersion)' == ''">0.1.1-prerelease.2</WrenchApiVersion>
+        <WrenchGameJavaVersion Condition="'$(WrenchGameJavaVersion)' == ''">42.23.0-prerelease.1</WrenchGameJavaVersion>
+        <WrenchGameLuaVersion Condition="'$(WrenchGameLuaVersion)' == ''">42.23.0-prerelease.2</WrenchGameLuaVersion>
     </PropertyGroup>
 
 </Project>
