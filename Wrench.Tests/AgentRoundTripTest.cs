@@ -11,17 +11,15 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Agent_Boots_Host_And_Java_Calls_Into_Dotnet()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Host] INFO: Attached to");
-        StringAssert.Contains(output, "[Wrench.Host] INFO: hello from Java");
-        StringAssert.Contains(output, "Hello.main ran");
     }
 
     [TestMethod]
     public void Mods_Receive_Lua_Events_As_Dotnet_Values()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Host] INFO: Loaded Wrench.Tests.SampleMod (Wrench.Tests.SampleMod.SampleMod)");
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] INFO: OnGameBoot(hi, 42, null, java.lang.StringBuilder:sb)");
@@ -33,7 +31,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Failing_Mod_Handler_Does_Not_Break_Other_Mods_Or_The_Game()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] ERROR: OnGameBoot handler failed");
         StringAssert.Contains(output, "System.InvalidOperationException: boom");
@@ -44,7 +42,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Mod_Handlers_Run_After_The_Events_Lua_Callbacks()
     {
-        var output = RunHello();
+        var output = Run();
 
         // The stand-in Event.trigger prints where PZ would run the Lua callbacks.
         var luaCallbacks = output.IndexOf("Event.trigger ran: OnGameBoot", StringComparison.Ordinal);
@@ -56,7 +54,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Unsubscribed_Events_Are_Not_Forwarded()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "Event.trigger ran: OnTick");
         Assert.DoesNotContain("OnTick(", output);
@@ -65,7 +63,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Mods_Build_Lua_Tables_And_Functions_That_Lua_Calls()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "challenge id=WrenchTest name=Wrench test challenge");
         StringAssert.Contains(output, "spawn x=10788.0 z=0.0");
@@ -76,7 +74,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Mods_Call_Java_Objects_Dynamically_From_Lua_Callbacks()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] INFO: AddPlayer(0) rooms=1 player=FakePlayer");
         StringAssert.Contains(output, "intoxication=100.0 inventoryCleared=true feet=null");
@@ -86,7 +84,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Batched_Events_Arrive_Per_Boundary_And_Filter_In_Java()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] INFO: LoadGridsquare batch of 3: solid=a,c");
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] INFO: LoadGridsquare batch of 1: solid=d");
@@ -97,7 +95,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Call_Results_Keep_Their_Kinds()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output,
             "[Wrench.Tests.SampleMod] INFO: first results: mixed=1.5 nilFirst=nil objects=first many=0.5 text=text int=7");
@@ -106,7 +104,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Exceptions_In_Dotnet_Functions_Become_Lua_Errors()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "Fail -> ok=false error=Wrench.Tests.SampleMod: nope");
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] ERROR: Lua call into a lambda in LuaInteropMod failed");
@@ -115,7 +113,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Mods_Wrap_And_Replace_Existing_Lua_Functions()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "createMenu -> [original option, .NET option for player0]");
         StringAssert.Contains(output, "lockDoor -> locked 131,181,0 in .NET");
@@ -124,7 +122,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Patches_Are_Reapplied_After_Lua_Reloads()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "createMenu -> [reloaded original, .NET option for player1]");
         Assert.IsGreaterThan(1, Count(output, "[Wrench.Tests.SampleMod] INFO: patched;"));
@@ -133,7 +131,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Script_Callbacks_Resolve_To_Functions_Defined_In_Dotnet()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "OnCreate WrenchTest.OnCreate.MakePlate -> true [plated in .NET after 0 hours]");
     }
@@ -141,7 +139,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Generated_Wrappers_Bind_Typed_Parameters()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "typed Typed -> true [rice, plate, typed: count=2 first=rice upper=RICE|PLATE]");
     }
@@ -149,7 +147,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Timed_Actions_Written_In_Dotnet_Run_Through_The_Lua_Class()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "action Wrench.Tests.SampleMod.TestAction maxTime=50.0 isValidStart=true waitToStart=false");
         StringAssert.Contains(output, "finished: isValid=true complete=true queued=0 log=[start finished; anim Loot; base update; base update; " +
@@ -162,7 +160,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Context_Menu_Commands_Fillers_And_Overrides_Build_And_Handle_The_Menu()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "menu: <ContextMenu_Eat> | ");
         StringAssert.Contains(output, "| <ContextMenu_Serve> |");
@@ -192,7 +190,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Vanilla_Lua_Classes_Are_Wrapped_By_Their_Real_Class_And_Can_Be_Subclassed()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "inspect -> ISInventoryTransferAction maxTime=-1 stopOnWalk=True valid=True log=[vanilla transfer isValid]");
         StringAssert.Contains(output, "construct -> ISInventoryTransferAction subclass=False maxTime=-1");
@@ -205,7 +203,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Dynamic_Calls_Follow_Lua_Colon_Semantics()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "patched; steps.get(0)=WelcomeStep same=True items=a,b,c truthy=False/True/False");
     }
@@ -213,7 +211,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Dotnet_Mods_Load_From_Pz_Mod_Folders_Via_Mod_Info()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Host] INFO: Loading .NET mod WrenchTestMod from ");
         StringAssert.Contains(output, "WrenchTestMod/42/dotnet/Wrench.Tests.PzMod.dll");
@@ -224,7 +222,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Disabled_Pz_Mods_Stop_Receiving_Events_And_Patches_Until_Reenabled()
     {
-        var output = RunHello();
+        var output = Run();
 
         // Boots: initial, a reload, disabled, re-enabled. Patches run on three; pings arrive while enabled only.
         Assert.AreEqual(3, Count(output, "[WrenchTestMod] INFO: patch applied"));
@@ -237,13 +235,13 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Agent_Installs_Closure_Factory_On_Boot_And_Reload()
     {
-        Assert.AreEqual(2, Count(RunHello(), "WrenchClosure installed in current state"));
+        Assert.AreEqual(2, Count(Run(), "WrenchClosure installed in current state"));
     }
 
     [TestMethod]
     public void Host_Announces_Itself_To_Lua_For_The_Metamod()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "WrenchHost.version=0.1.0");
     }
@@ -251,7 +249,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Mods_Breaking_The_Policy_Are_Rejected_Before_Running()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "[Wrench.Host] ERROR: Rejected Wrench.Tests.BadMod");
         StringAssert.Contains(output, "Wrench.Tests.BadMod: uses System.IO.File");
@@ -264,7 +262,7 @@ public class AgentRoundTripTest
     public void Full_Trust_Mods_Wait_For_The_Player_And_Load_When_Allowed()
     {
         var home = NewHome();
-        var first = RunHello(home: home, decision: "allow");
+        var first = Run(home: home, decision: "allow");
 
         StringAssert.Contains(first, ".NET mod WrenchFullTrustMod is waiting for the player to approve full");
         StringAssert.Contains(first, "pending: WrenchFullTrustMod [Full access to your computer");
@@ -274,7 +272,7 @@ public class AgentRoundTripTest
         StringAssert.Contains(first, "[WrenchFullTrustMod] INFO: patch applied");
         Assert.IsTrue(File.Exists(Path.Combine(home, "Wrench", "trust.json")));
 
-        var second = RunHello(home: home);
+        var second = Run(home: home);
 
         StringAssert.Contains(second, "Loading .NET mod WrenchFullTrustMod from");
         StringAssert.Contains(second, "with full (approved earlier)");
@@ -286,12 +284,12 @@ public class AgentRoundTripTest
     public void Declined_Full_Trust_Mods_Stay_Unloaded_Without_Asking_Again()
     {
         var home = NewHome();
-        var first = RunHello(home: home, decision: "deny");
+        var first = Run(home: home, decision: "deny");
 
         StringAssert.Contains(first, "The player declined full for .NET mod WrenchFullTrustMod");
         Assert.DoesNotContain("running with full trust", first);
 
-        var second = RunHello(home: home);
+        var second = Run(home: home);
 
         StringAssert.Contains(second, "Not loading .NET mod WrenchFullTrustMod: the player declined its permissions");
         Assert.DoesNotContain("pending: WrenchFullTrustMod", second);
@@ -301,7 +299,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Undecided_Full_Trust_Mods_Never_Run()
     {
-        var output = RunHello();
+        var output = Run();
 
         StringAssert.Contains(output, "pending: WrenchFullTrustMod");
         Assert.DoesNotContain("running with full trust", output);
@@ -310,7 +308,7 @@ public class AgentRoundTripTest
     [TestMethod]
     public void Log_Level_Filters_Host_And_Mod_Output()
     {
-        var output = RunHello(new() { ["WRENCH_LOG_LEVEL"] = "Error" });
+        var output = Run(new() { ["WRENCH_LOG_LEVEL"] = "Error" });
 
         StringAssert.Contains(output, "[Wrench.Tests.SampleMod] ERROR: OnGameBoot handler failed");
         Assert.DoesNotContain("INFO:", output);
@@ -319,7 +317,7 @@ public class AgentRoundTripTest
     // Mirrors the vmArgs in PZ's ProjectZomboid64.json that affect agent loading and signal handling.
     /// <param name="home">The fake PZ user folder holding Wrench/trust.json; fresh per run unless given.</param>
     /// <param name="decision">How the fake player answers the permission prompt: allow, deny or not at all.</param>
-    private static string RunHello(Dictionary<string, string>? environment = null, string? home = null, string? decision = null) =>
+    private static string Run(Dictionary<string, string>? environment = null, string? home = null, string? decision = null) =>
         RunJava(environment,
             $"-Dwrench.test.home={home ?? NewHome()}",
             decision is null ? "-Dwrench.test.nodecision" : $"-Dwrench.test.decision={decision}",
@@ -328,7 +326,7 @@ public class AgentRoundTripTest
             $"-javaagent:{Path.Combine(AppContext.BaseDirectory, "dist", "wrench-agent.jar")}",
             $"-Dwrench.test.pzmods={Path.Combine(AppContext.BaseDirectory, "pzmods")}",
             "-cp", Path.Combine(AppContext.BaseDirectory, "classes"),
-            "Hello");
+            "LuaDriver");
 
     private static string NewHome() =>
         Directory.CreateDirectory(Path.Combine(AppContext.BaseDirectory, "homes", Guid.NewGuid().ToString("N"))).FullName;

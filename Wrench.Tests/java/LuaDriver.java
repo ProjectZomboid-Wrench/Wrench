@@ -14,11 +14,35 @@ public final class LuaDriver {
     private static final ArrayList<KahluaTable> challenges = new ArrayList<>();
     private static List<String> activeMods = List.of("PlainLuaMod", "WrenchTestMod", "WrenchFullTrustMod");
 
+    public static void main(String[] args) throws Exception {
+        setup("original option");
+        new Event("OnGameBoot").trigger(null, null, new Object[] {"hi", 42, null, new StringBuilder("sb")});
+        checkGlue();
+        new Event("OnTick").trigger(null, null, new Object[] {1.5});
+        new Event("OnMainMenuEnter").trigger(null, null, null);
+        trustFlow();
+        run();
+        callPatched("player0");
+        timedActions();
+        reload();
+        checkGlue();
+        callPatched("player1");
+        craftOnCreate("WrenchTest.OnCreate.MakePlate");
+        typedCall("Typed");
+        inventoryMenu();
+        modOptions();
+        timedActions();
+        timedActions();
+        vanillaClasses();
+        pzModLifecycle();
+    }
+
     /** A fresh Lua state, as PZ has after (re)loading its scripts. */
     public static void setup(String originalOption) {
         LuaManager.platform = new J2SEPlatform();
         LuaManager.thread = new KahluaThread();
         LuaManager.env = LuaManager.platform.newTable();
+        LuaManager.env.rawset("_G", LuaManager.env);
         var env = LuaManager.env;
 
         env.rawset("addChallenge", (JavaFunction) (frame, n) -> {
@@ -631,10 +655,13 @@ public final class LuaDriver {
         new Event("OnGameBoot").trigger(null, null, new Object[] {"hi", 42, null, new StringBuilder("sb")});
     }
 
-    public static void checkGlue() {
-        if (LuaManager.env.rawget("WrenchClosure") instanceof se.krka.kahlua.vm.LuaClosure closure
-                && closure.env() == LuaManager.env)
-            System.out.println("WrenchClosure installed in current state");
+    private static void checkGlue() {
+        var factory = LuaManager.env.rawget("WrenchClosure");
+        if (!(factory instanceof se.krka.kahlua.vm.LuaClosure closure))
+            throw new AssertionError("Expected WrenchClosure, got " + (factory == null ? "nil" : factory.getClass()));
+        if (closure.env() != LuaManager.env)
+            throw new AssertionError("WrenchClosure belongs to a stale Lua environment");
+        System.out.println("WrenchClosure installed in current state");
     }
 
     public static void run() {

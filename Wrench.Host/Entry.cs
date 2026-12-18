@@ -49,7 +49,6 @@ public static unsafe class Entry
 
             runtime.FindSystemClass("io.pznet.wrench.WrenchNative")
                 .BeginRegisterNatives()
-                .Add("hello", "(Ljava/lang/String;)V", (delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Hello)
                 .Add("onLuaEvent", "(ILjava/lang/Object;Z)V",
                     (delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, byte, void>)&LuaEventRouter.OnLuaEvent)
                 .Add("onLuaEventBatch", "(I[Ljava/lang/Object;)V",
@@ -120,20 +119,6 @@ public static unsafe class Entry
     // Beside host/ in the shipped layout: wrench/{wrench-agent.jar, host/, mods/, runtime/}.
     private static string ModsDirectory() =>
         Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Entry).Assembly.Location)!, "..", "mods"));
-
-    [UnmanagedCallersOnly]
-    private static void Hello(IntPtr env, IntPtr cls, IntPtr message)
-    {
-        var jEnv = JNIEnv.ForHandle(new _JNIEnv(env));
-        try
-        {
-            Log.Info($"hello {jEnv.AsString(new _JString(message))}");
-        }
-        catch (Exception e)
-        {
-            ThrowToJava(jEnv, e);
-        }
-    }
 
     // Exceptions must not unwind through native frames; re-raise them on the Java side instead.
     internal static void ThrowToJava(JNIEnv env, Exception e) => ThrowToJava(env, $"[Wrench.Host] {e}");

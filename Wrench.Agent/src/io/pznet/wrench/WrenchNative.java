@@ -5,8 +5,6 @@ public final class WrenchNative {
     private WrenchNative() {
     }
 
-    public static native void hello(String message);
-
     public static native void onLuaEvent(int event, Object args, boolean afterLua);
 
     public static native void onLuaEventBatch(int event, Object[] events);
