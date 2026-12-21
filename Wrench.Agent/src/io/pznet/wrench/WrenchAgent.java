@@ -67,7 +67,6 @@ public final class WrenchAgent {
                 instrumentation.removeTransformer(this);
                 if (rc != DotnetHost.ATTACHED)
                     throw new IllegalStateException("Wrench.Host attach failed: " + rc);
-                WrenchNative.hello("from Java");
             } catch (Throwable t) {
                 // Instrumentation silently swallows exceptions thrown by transformers.
                 System.err.println("[Wrench] " + t);

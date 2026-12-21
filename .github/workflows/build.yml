@@ -62,7 +62,7 @@ jobs:
           ln -sT "$fixture/dist/mods" "$staging/wrench/mods"
           java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision \
             -Dwrench.test.home="$staging/home" -Dwrench.test.pzmods="$fixture/pzmods" \
-            -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" Hello
+            -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" LuaDriver
       - name: Test signed staging, rollback and bootstrap handoff
         run: tools/test-bootstrap.sh "artifacts/Wrench-${{ steps.loader.outputs.version }}.zip"
       - name: Cross-build Linux and Windows installers

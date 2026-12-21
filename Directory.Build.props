@@ -7,11 +7,11 @@
     <Import Project="$(_WrenchParentProps)" Condition="'$(_WrenchParentProps)' != ''" />
 
     <PropertyGroup>
-        <WrenchPackages Condition="'$(WrenchPackages)' == ''">$(MSBuildThisFileDirectory)../packages/</WrenchPackages>
+        <WrenchGameLine>42.23</WrenchGameLine>
         <RestoreAdditionalProjectSources Condition="Exists('$(WrenchPackages)')">$(WrenchPackages)</RestoreAdditionalProjectSources>
-        <WrenchApiVersion Condition="'$(WrenchApiVersion)' == ''">0.1.1-prerelease.1</WrenchApiVersion>
-        <WrenchGameJavaVersion Condition="'$(WrenchGameJavaVersion)' == ''">0.1.1-prerelease.1</WrenchGameJavaVersion>
-        <WrenchGameLuaVersion Condition="'$(WrenchGameLuaVersion)' == ''">0.1.1-prerelease.1</WrenchGameLuaVersion>
+        <WrenchApiVersion Condition="'$(WrenchApiVersion)' == ''">0.1.1</WrenchApiVersion>
+        <WrenchGameJavaVersion Condition="'$(WrenchGameJavaVersion)' == ''">$(WrenchGameLine).0</WrenchGameJavaVersion>
+        <WrenchGameLuaVersion Condition="'$(WrenchGameLuaVersion)' == ''">$(WrenchGameLine).0</WrenchGameLuaVersion>
     </PropertyGroup>
 
 </Project>

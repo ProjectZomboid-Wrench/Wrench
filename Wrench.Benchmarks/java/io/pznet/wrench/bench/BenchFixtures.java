@@ -20,6 +20,7 @@ public final class BenchFixtures {
         var converters = LuaManager.converterManager;
         // Not newEnvironment(): that loads stdlib.lua from the working directory.
         LuaManager.env = platform.newTable();
+        LuaManager.env.rawset("_G", LuaManager.env);
         LuaManager.thread = new KahluaThread(platform, LuaManager.env);
         KahluaNumberConverter.install(converters);
         new KahluaArrayConverter(platform, converters).install();

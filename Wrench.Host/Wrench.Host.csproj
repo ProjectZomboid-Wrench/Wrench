@@ -7,7 +7,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!-- Emits Wrench.Host.runtimeconfig.json and copies dependencies, as hostfxr needs to load it as a component. -->
         <EnableDynamicLoading>true</EnableDynamicLoading>
-        <Version>0.1.0-prerelease.1</Version>
+        <Version>$(WrenchGameLine).0-prerelease.1</Version>
         <Version Condition="'$(WrenchPreviewVersion)' != ''">$(WrenchPreviewVersion)</Version>
     </PropertyGroup>
 
@@ -25,5 +25,12 @@
         <PackageReference Include="Wrench.Game.Java" Version="$(WrenchGameJavaVersion)" />
         <PackageReference Include="Wrench.Game.Lua" Version="$(WrenchGameLuaVersion)" />
     </ItemGroup>
+
+    <Target Name="CheckGameLine" BeforeTargets="PrepareForBuild">
+        <Error Condition="!$(WrenchGameJavaVersion.StartsWith('$(WrenchGameLine).')) Or !$(WrenchGameLuaVersion.StartsWith('$(WrenchGameLine).'))"
+               Text="Wrench.Host requires Java and Lua bindings for Build $(WrenchGameLine)." />
+        <Error Condition="'$(WrenchPreviewVersion)' == '' And !$(Version.StartsWith('$(WrenchGameLine).'))"
+               Text="Loader version $(Version) must target Build $(WrenchGameLine)." />
+    </Target>
 
 </Project>
