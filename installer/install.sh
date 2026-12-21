@@ -14,7 +14,7 @@ if [[ $role == server && ! -f start-server.sh ]]; then
     echo 'Expected start-server.sh in the dedicated server directory.' >&2
     exit 1
 fi
-[[ -f "$here/wrench-bootstrap.jar" && -f "$here/wrench.release" ]] ||
+[[ -f "$here/wrench-bootstrap.jar" && -f "$here/wrench.release" && -f "$here/LICENSE" && -f "$here/SOURCE.txt" ]] ||
     { echo 'Incomplete installer. Extract the entire WrenchSetup archive and try again.' >&2; exit 1; }
 echo "Installing Wrench ($role) under $game/wrench"
 mkdir -p wrench
@@ -60,6 +60,7 @@ if [[ ! -e wrench/wrench-bootstrap.jar ]]; then
     mv "$stage/wrench-bootstrap.jar" wrench/
 fi
 jre64/bin/java -jar wrench/wrench-bootstrap.jar install "$here"
+cp "$here/LICENSE" "$here/SOURCE.txt" wrench/
 if [[ $role == server ]]; then
     cat > "$stage/start-wrench.sh" <<'SERVER'
 #!/usr/bin/env bash

@@ -32,6 +32,8 @@ Section
       Goto invalid
   ${EndIf}
   SetOutPath "$INSTDIR\wrench"
+  File "LICENSE"
+  File "SOURCE.txt"
   SetOverwrite off
   File "wrench-bootstrap.jar"
   SetOverwrite on

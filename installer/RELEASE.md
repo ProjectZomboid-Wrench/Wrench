@@ -6,8 +6,10 @@ The candidate targets native x64 Linux and Windows Normal Launch. Steam Deck, Pr
 
 - [x] Restore Wrench.Api 0.1.1 and Java and Lua 42.23.0 from NuGet.org. Run host and Java integration suites.
 - [x] Exercise preview signatures, installer extraction, update consent, same-line version comparisons, interrupted startup, rollback and damaged-cache repair in fixtures.
-- [ ] Confirm rights to distribute the loader, API and bindings. Review [dependency notices](../licenses/README.md), source availability and generated-data attribution. Choose the loader license and a monitored private security reporting channel.
-- [ ] Confirm signing key custodians and test recovery from encrypted backup. Pin the public key independently. Restrict the publish environment to reviewed main builds.
+- [x] Apply [MPL 2.0](../LICENSE) to original loader code and include the license and source revision in both installers and the ZIP.
+- [ ] Confirm rights to distribute the loader, API and bindings. Review [dependency notices](../licenses/README.md), source availability and generated-data attribution. Choose a monitored private security reporting channel.
+- [x] Restrict the GitHub `publish` environment to the `main` branch and require approval by LambdaSix. Administrator bypass is disabled. The maintainer can approve their own run.
+- [ ] Confirm signing key custodians and test recovery from encrypted offline backup. Pin the public key independently.
 - [ ] Select a stable host version. Create a signed draft with the manual workflow. Verify the checksum signature against the trusted public key and verify all four downloads. Record artifact hashes and the commit tested.
 
 ## Clean-machine acceptance

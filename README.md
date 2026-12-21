@@ -65,3 +65,13 @@ Wrench's log goes to the game's stdout, which `projectzomboid.sh` redirects to `
 
 - `dotnet run tools/CheckAgentStubs.cs -- <projectzomboid.jar>` checks that the PZ classes the agent compiles against (`Wrench.Agent/stubs/`) still match the game.
 - Re-check the event hook with `javap -c zombie.Lua.LuaEventManager`. Every `triggerEvent*` overload must still end in `Event.trigger`.
+
+## License
+
+This Source Code Form is subject to the terms of the Mozilla Public
+License, v. 2.0. If a copy of the MPL was not distributed with this
+file, You can obtain one at https://mozilla.org/MPL/2.0/.
+
+The [MPL 2.0](LICENSE) covers original code in this repository, including the managed host, Java agent and bootstrap, native Windows shim, support mod, installers, build tools and tests. Wrench.Api, the Java and Lua bindings, JNIBinding and other bundled dependencies retain their own terms. See the [dependency notices](licenses/README.md).
+
+The loader ZIP includes the license and a link to the corresponding source revision in `SOURCE.txt`. Both installers bundle this ZIP.

@@ -1,6 +1,7 @@
 """Package the Release build staged by Wrench.Tests, excluding its test mods."""
 
 import json
+import subprocess
 import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -26,6 +27,7 @@ if f"Wrench.Host/{version}" not in target:
     sys.exit(f"Staged host does not match version {version}")
 
 files = {
+    "LICENSE": root / "LICENSE",
     "README.md": root / "tools/loader-install.md",
     "licenses/JNIBinding.txt": root / "JNIBinding/LICENSE",
     "wrench/wrench-agent.jar": agent,
@@ -50,8 +52,15 @@ for library in target.values():
         name = Path(asset).name
         files[f"wrench/host/{name}"] = host / name
 
+revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+source_notice = (
+    "Wrench loader, bootstrap, support mod and installer source (MPL-2.0)\n"
+    f"https://github.com/ProjectZomboid-Wrench/Wrench/tree/{revision}\n"
+    "See LICENSE and licenses/README.md for terms and third-party notices.\n"
+)
 output.parent.mkdir(exist_ok=True)
 with ZipFile(output, "w", ZIP_DEFLATED) as archive:
+    archive.writestr("SOURCE.txt", source_notice)
     for name, source in files.items():
         archive.write(source, name)
 print(output)

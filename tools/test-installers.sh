@@ -6,6 +6,11 @@ trap 'rm -rf "$work"' EXIT
 # Verify both packaged bootstraps can use the signed loader without a GitHub release.
 tar -xzf artifacts/WrenchSetup-linux-x64.tar.gz -C "$work"
 7z x -o"$work/windows" artifacts/WrenchSetup.exe >/dev/null
+cmp LICENSE "$work/LICENSE"
+cmp LICENSE "$work/windows/wrench/LICENSE"
+cmp "$work/SOURCE.txt" "$work/windows/wrench/SOURCE.txt"
+unzip -p "$work"/Wrench-*.zip LICENSE | cmp - LICENSE
+unzip -p "$work"/Wrench-*.zip SOURCE.txt | cmp - "$work/SOURCE.txt"
 cmp "$work/windows/wrench/wrench-bootstrap.jar" "$work/wrench-bootstrap.jar"
 cmp artifacts/wrench.release "$work/wrench.release"
 cmp artifacts/wrench.release "$work/windows/\$PLUGINSDIR/release/wrench.release"
@@ -18,6 +23,8 @@ mkdir -p "$game/jre64/bin" "$game/wrench/mods"
 ln -s "$(command -v java)" "$game/jre64/bin/java"
 touch "$game/projectzomboid.jar" "$game/wrench/mods/keep"
 "$work/install.sh" "$game/.." </dev/null
+cmp LICENSE "$game/wrench/LICENSE"
+cmp "$work/SOURCE.txt" "$game/wrench/SOURCE.txt"
 version=$(cat "$game/wrench/active")
 dll="wrench/versions/$version/host/Wrench.Host.dll"
 echo damaged > "$game/$dll"
