@@ -1,6 +1,6 @@
 Unicode true
 RequestExecutionLevel user
-Name "Wrench for Project Zomboid"
+Name "Wrench ${BUNDLED_LOADER} for Project Zomboid"
 OutFile "WrenchSetup.exe"
 SetCompressor /SOLID lzma
 !include LogicLib.nsh
@@ -44,16 +44,11 @@ Section
   ${EnableX64FSRedirection}
   StrCmp $0 0 +2
     Goto failed
-!ifdef BUNDLED_LOADER
-  ; Test a signed release before it is available on GitHub.
   SetOutPath "$PLUGINSDIR\release"
   File "wrench.release"
   File "Wrench-${BUNDLED_LOADER}.zip"
   SetOutPath "$INSTDIR"
   nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -jar "wrench\wrench-bootstrap.jar" install "$PLUGINSDIR\release"'
-!else
-  nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -jar "wrench\wrench-bootstrap.jar" install'
-!endif
   Pop $0
   StrCmp $0 0 +2
     Goto failed
@@ -68,16 +63,18 @@ Section
     File "/oname=$PLUGINSDIR\options.jar" "wrench-bootstrap.jar"
     nsExec::ExecToLog '"$INSTDIR\jre64\bin\java.exe" -cp "$PLUGINSDIR\options.jar" io.pznet.wrench.boot.SteamOptions "$Steam" "$1"'
     Pop $0
-    StrCmp $0 0 done
+    StrCmp $0 0 installed
 manual:
     MessageBox MB_OK 'Check Steam and ProjectZomboid64.json for duplicates. Insert the agent before an existing -- or use $\r$\n$1'
+installed:
+    MessageBox MB_OK "Start Project Zomboid with Normal Launch. Check the main menu for the Wrench version and enable Wrench – .NET Mod Support in the Mods menu."
   ${EndIf}
   Goto done
 invalid:
   MessageBox MB_ICONSTOP "Select the game or server directory for the chosen mode."
   Abort
 failed:
-  MessageBox MB_ICONSTOP "Installation failed. Check the installer details log."
+  MessageBox MB_ICONSTOP "Installation failed. Check the details log. If signature verification failed, check that the installed bootstrap and installer use the same release key."
   Abort
 done:
 SectionEnd

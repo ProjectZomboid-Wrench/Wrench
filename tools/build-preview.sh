@@ -12,9 +12,5 @@ python3 tools/sign-release.py "artifacts/Wrench-$version.zip" "$work/preview.pem
 tools/build-bootstrap.sh "$work/preview.pub"
 tools/build-installers.sh "$version"
 
-# Verify both packaged bootstraps can use the signed loader without a GitHub release.
-tar -xzf artifacts/WrenchSetup-linux-x64.tar.gz -C "$work"
-7z x -o"$work/windows" artifacts/WrenchSetup.exe >/dev/null
-cmp "$work/windows/wrench/wrench-bootstrap.jar" "$work/wrench-bootstrap.jar"
-java -jar "$work/wrench-bootstrap.jar" install "$work"
-java -jar "$work/windows/wrench/wrench-bootstrap.jar" install "$work/windows/\$PLUGINSDIR/release"
+tools/test-installers.sh
+tools/sign-checksums.sh "$work/preview.pem" "$work/preview.pub" "$version"

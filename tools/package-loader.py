@@ -34,6 +34,15 @@ files = {
     "mods/Wrench/42/mod.info": metamod / "42/mod.info",
     "mods/Wrench/common/media/lua/client/WrenchCheck.lua": metamod / "common/media/lua/client/WrenchCheck.lua",
 }
+for notice in (root / "licenses").iterdir():
+    if notice.suffix in {".md", ".txt"}:
+        files[f"licenses/{notice.name}"] = notice
+assets = json.loads((root / "Wrench.Host/obj/project.assets.json").read_text(encoding="utf-8-sig"))
+ilverify = next(name for name in target if name.startswith("Microsoft.ILVerification/"))
+files["licenses/Microsoft.ILVerification-notices.txt"] = next(
+    path for folder in assets["packageFolders"]
+    if (path := Path(folder) / config["libraries"][ilverify]["path"] / "THIRD-PARTY-NOTICES.TXT").is_file()
+)
 for jar in libraries.split()[1:]:
     files[f"wrench/{jar}"] = dist / jar
 for library in target.values():

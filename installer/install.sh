@@ -5,6 +5,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 steam=${STEAM_ROOT:-"$HOME/.local/share/Steam"}
 game=${1:-"$steam/steamapps/common/ProjectZomboid"}
 [[ ! -d "$game/projectzomboid" ]] || game="$game/projectzomboid"
+[[ -d "$game" ]] || { echo "Game directory not found: $game. Pass the Project Zomboid directory as the first argument." >&2; exit 1; }
 game=$(cd "$game" && pwd)
 cd "$game"
 [[ $(uname -sm) == "Linux x86_64" && -x jre64/bin/java && -f projectzomboid.jar ]] ||
@@ -13,7 +14,8 @@ if [[ $role == server && ! -f start-server.sh ]]; then
     echo 'Expected start-server.sh in the dedicated server directory.' >&2
     exit 1
 fi
-test -f "$here/wrench-bootstrap.jar" || { echo 'Missing installer bootstrap.' >&2; exit 1; }
+[[ -f "$here/wrench-bootstrap.jar" && -f "$here/wrench.release" ]] ||
+    { echo 'Incomplete installer. Extract the entire WrenchSetup archive and try again.' >&2; exit 1; }
 echo "Installing Wrench ($role) under $game/wrench"
 mkdir -p wrench
 stage=$(mktemp -d wrench/.install-XXXXXX)
@@ -57,9 +59,7 @@ if [[ ! -e wrench/wrench-bootstrap.jar ]]; then
     cp "$here/wrench-bootstrap.jar" "$stage/"
     mv "$stage/wrench-bootstrap.jar" wrench/
 fi
-release=()
-if [[ -f "$here/wrench.release" ]]; then release+=("$here"); fi
-jre64/bin/java -jar wrench/wrench-bootstrap.jar install "${release[@]}"
+jre64/bin/java -jar wrench/wrench-bootstrap.jar install "$here"
 if [[ $role == server ]]; then
     cat > "$stage/start-wrench.sh" <<'SERVER'
 #!/usr/bin/env bash
@@ -79,8 +79,9 @@ if grep -qi 'javaagent:.*wrench' ProjectZomboid64.json 2>/dev/null; then
     echo 'Existing Wrench agent in ProjectZomboid64.json. Replace that entry with -javaagent:wrench/wrench-bootstrap.jar instead of adding a second agent.'
     exit 0
 fi
+echo 'Enable Wrench – .NET Mod Support and your mods in the Mods menu. Check the main menu for the Wrench version.'
 echo "Steam launch options for Project Zomboid: $launch"
 if read -r -p 'Exit Steam first. Back up and adjust the Steam profile now? [y/N] ' answer && [[ $answer == [yY] ]]; then
     jre64/bin/java -cp "$here/wrench-bootstrap.jar" io.pznet.wrench.boot.SteamOptions "${STEAM_PROFILE:-$steam}" "$launch" ||
-        { echo 'In Steam Properties insert the agent before an existing -- or use the full options above.' >&2; exit 1; }
+        { echo 'In Steam Properties insert the agent before an existing -- or use the full options above.' >&2; }
 fi
