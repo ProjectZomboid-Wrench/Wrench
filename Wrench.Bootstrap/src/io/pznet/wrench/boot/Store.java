@@ -28,8 +28,13 @@ record Store(Path root, PublicKey key) {
     void stage(Release release, byte[] zip) throws Exception {
         var destination = directory(release.version());
         if (Files.exists(destination, NOFOLLOW_LINKS)) {
-            verify(release.version());
-            return;
+            try {
+                verify(release.version());
+                return;
+            } catch (Exception damaged) {
+                // Leave the old directory in place until its replacement has passed verification.
+                System.err.println("[Wrench] Invalid cached release: " + damaged);
+            }
         }
         Files.createDirectories(destination.getParent());
         var temp = Files.createTempDirectory(destination.getParent(), ".staging-");
@@ -37,7 +42,19 @@ record Store(Path root, PublicKey key) {
             Files.write(temp.resolve("wrench.release"), release.envelope());
             Files.write(temp.resolve("payload.zip"), zip);
             unpack(temp, release, zip, true);
-            Files.move(temp, destination, ATOMIC_MOVE);
+            if (Files.exists(destination, NOFOLLOW_LINKS)) {
+                var backup = destination.resolveSibling(".damaged-" + UUID.randomUUID());
+                Files.move(destination, backup, ATOMIC_MOVE);
+                try {
+                    Files.move(temp, destination, ATOMIC_MOVE);
+                } catch (IOException failure) {
+                    Files.move(backup, destination, ATOMIC_MOVE);
+                    throw failure;
+                }
+                System.out.println("[Wrench] Previous files saved in " + backup);
+            } else {
+                Files.move(temp, destination, ATOMIC_MOVE);
+            }
         } finally {
             if (Files.exists(temp)) {
                 try (var files = Files.walk(temp)) {
@@ -114,7 +131,7 @@ record Store(Path root, PublicKey key) {
             try {
                 var next = read("pending");
                 Files.delete(root.resolve("pending"));
-                if (Release.verify(bounded(directory(next).resolve("wrench.release"), 1024), key).newerThan(active)) {
+                if (Release.verify(bounded(directory(next).resolve("wrench.release"), 1024), key).updates(active)) {
                     verify(next);
                     return next;
                 }

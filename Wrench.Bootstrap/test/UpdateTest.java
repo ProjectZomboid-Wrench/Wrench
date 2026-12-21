@@ -23,27 +23,33 @@ public final class UpdateTest {
         var manifest = Files.readAllBytes(root.resolve("wrench.release"));
         var release = Release.verify(manifest, store.key());
         var zip = Files.readAllBytes(root.resolve(release.filename()));
-        require(release.newerThan("1.9.9") && !release.newerThan("1.10.0") && !release.newerThan("1.11.0"));
-        rejects(() -> Release.version("1.10.0-preview"));
+        require(release.newerThan("42.23.9") && !release.newerThan("42.23.10") && !release.newerThan("42.23.11"));
+        require(release.updates("42.23.9") && !release.updates("42.23.10") && !release.updates("42.23.11"));
+        require(!release.updates("42.22.99") && !release.updates("41.23.9"));
+        rejects(() -> Release.version("42.23.10-preview"));
         rejects(() -> Release.version("../1.0.0"));
         var forged = manifest.clone();
         forged[10] = '2';
         rejects(() -> Release.verify(forged, store.key()));
         rejects(() -> store.stage(release, Arrays.copyOf(zip, zip.length / 2)));
-        require(!Files.exists(store.directory("1.10.0")));
+        require(!Files.exists(store.directory("42.23.10")));
         store.stage(release, zip);
-        store.point("pending", "1.10.0");
-        require(store.select(true).equals("1.9.9")); // servers remain pinned
-        require(store.select(false).equals("1.10.0"));
-        require(store.select(false).equals("1.9.9")); // crashed before menu
-        store.point("pending", "1.10.0");
+        store.point("pending", "42.23.10");
+        require(store.select(true).equals("42.23.9")); // servers remain pinned
+        require(store.select(false).equals("42.23.10"));
+        require(store.select(false).equals("42.23.9")); // crashed before menu
+        store.point("pending", "42.23.10");
         store.confirm(store.select(false));
-        require(store.select(false).equals("1.10.0"));
-        Files.writeString(store.directory("1.10.0").resolve("host/Wrench.Host.dll"), "changed");
-        require(store.select(false).equals("1.9.9"));
-        store.point("pending", "1.10.0");
-        require(store.select(false).equals("1.9.9"));
-        System.out.println("PASS signature, version ordering, staging, pinned server, rollback and tampering");
+        require(store.select(false).equals("42.23.10"));
+        Files.writeString(store.directory("42.23.10").resolve("host/Wrench.Host.dll"), "changed");
+        require(store.select(false).equals("42.23.9"));
+        store.point("pending", "42.23.10");
+        require(store.select(false).equals("42.23.9"));
+        rejects(() -> store.stage(release, Arrays.copyOf(zip, 10)));
+        require(Files.readString(store.directory("42.23.10").resolve("host/Wrench.Host.dll")).equals("changed"));
+        store.stage(release, zip);
+        store.verify("42.23.10");
+        System.out.println("PASS repair, signature, version ordering, staging, pinned server, rollback and tampering");
 
         var profile = "\"UserLocalConfigStore\"\n{\n\"Software\"\n{\n\"Valve\"\n{\n\"Steam\"\n{\n\"apps\"\n{\n"
                 + "\"108600\"\n{\n\"LaunchOptions\" \"-debug\"\n}\n\"99\"\n{\n\"LaunchOptions\" \"other\"\n}\n}\n}\n}\n}\n}\n";

@@ -7,10 +7,10 @@ agent=$PWD/Wrench.Agent/bin/Release/net10.0/wrench-agent.jar
 openssl genpkey -algorithm Ed25519 -out "$work/test.pem"
 openssl pkey -in "$work/test.pem" -pubout -out "$work/test.pub"
 BOOTSTRAP_OUT="$work/wrench-bootstrap.jar" tools/build-bootstrap.sh "$work/test.pub"
-for version in 1.9.9 1.10.0; do
+for version in 42.23.9 42.23.10; do
     cp "$1" "$work/Wrench-$version.zip"
     python3 tools/sign-release.py "$work/Wrench-$version.zip" "$work/test.pem"
-    if [[ $version == 1.9.9 ]]; then
+    if [[ $version == 42.23.9 ]]; then
         java -jar "$work/wrench-bootstrap.jar" install "$work"
     fi
 done
@@ -23,6 +23,6 @@ ln -sT "$fixture/dist/mods" "$work/mods"
 if [[ -n ${WRENCH_TEST_RUNTIME:-} ]]; then ln -sT "$WRENCH_TEST_RUNTIME" "$work/runtime"; fi
 java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision -Dwrench.test.home="$work/home" \
     -Dwrench.test.pzmods="$fixture/pzmods" -javaagent:"$work/wrench-bootstrap.jar" \
-    -cp "$fixture/classes" Hello >"$work/hello.log" 2>&1 || { cat "$work/hello.log"; exit 1; }
-grep '^WrenchHost.version=[0-9]' "$work/hello.log"
-grep -Fm1 'Loaded Wrench.Tests.SampleMod' "$work/hello.log"
+    -cp "$fixture/classes" LuaDriver >"$work/driver.log" 2>&1 || { cat "$work/driver.log"; exit 1; }
+grep '^WrenchHost.version=[0-9]' "$work/driver.log"
+grep -Fm1 'Loaded Wrench.Tests.SampleMod' "$work/driver.log"

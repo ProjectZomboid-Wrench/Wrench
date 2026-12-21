@@ -25,6 +25,11 @@ record Release(String version, int size, String digest, byte[] envelope) {
         return Arrays.compare(parts(version), parts(version(installed))) > 0;
     }
 
+    boolean updates(String installed) {
+        return newerThan(installed) && version.substring(0, version.lastIndexOf('.') + 1)
+                .equals(installed.substring(0, installed.lastIndexOf('.') + 1));
+    }
+
     private static int[] parts(String value) {
         return Arrays.stream(value.split("[.]")).mapToInt(Integer::parseInt).toArray();
     }

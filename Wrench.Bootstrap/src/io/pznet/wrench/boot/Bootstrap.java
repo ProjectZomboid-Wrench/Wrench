@@ -38,8 +38,9 @@ public final class Bootstrap {
     private static void check(Store store, String version) {
         try {
             store.confirm(version);
+            if (version.startsWith("0.0.")) return; // disposable preview keys
             var release = Release.latest();
-            if (!release.newerThan(version)) return;
+            if (!release.updates(version)) return;
             WrenchPermissions.offerUpdate(version, release.version(), release.size(), () -> {
                 try {
                     store.stage(release, release.download());
@@ -58,18 +59,27 @@ public final class Bootstrap {
 
     /** Explicit first install or offline maintenance. No dependence on the game or CLR. */
     public static void main(String[] args) throws Exception {
-        if (args.length < 1 || !args[0].equals("install") || args.length > 2)
-            throw new IllegalArgumentException("Usage: java -jar wrench-bootstrap.jar install [release-directory]");
+        if (args.length != 2 || !args[0].equals("install"))
+            throw new IllegalArgumentException("Usage: java -jar wrench-bootstrap.jar install <release-directory>");
         var store = store();
-        Path local = args.length == 2 ? Path.of(args[1]) : null;
-        var release = local == null ? Release.latest()
-                : Release.verify(Files.readAllBytes(local.resolve("wrench.release")), store.key());
-        if (Files.exists(store.root().resolve("active")) && !release.newerThan(store.read("active"))) {
-            store.verify(store.read("active"));
-            System.out.println("[Wrench] Already up to date");
-            return;
+        var local = Path.of(args[1]);
+        var release = Release.verify(Files.readAllBytes(local.resolve("wrench.release")), store.key());
+        if (Files.exists(store.root().resolve("active"))) {
+            var active = store.read("active");
+            if (!release.newerThan(active)) {
+                try {
+                    store.verify(active);
+                    System.out.println("[Wrench] Already installed " + active);
+                    return;
+                } catch (Exception damaged) {
+                    if (!active.equals(release.version())) throw damaged;
+                    System.out.println("[Wrench] Repairing " + active);
+                }
+            }
         }
-        store.stage(release, local == null ? release.download() : Files.readAllBytes(local.resolve(release.filename())));
+        store.stage(release, Files.readAllBytes(local.resolve(release.filename())));
+        Files.deleteIfExists(store.root().resolve("pending"));
+        Files.deleteIfExists(store.root().resolve("previous"));
         store.point("active", release.version());
         System.out.println("[Wrench] Installed " + release.version());
     }
