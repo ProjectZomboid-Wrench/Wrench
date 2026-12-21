@@ -7,7 +7,7 @@
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!-- Emits Wrench.Host.runtimeconfig.json and copies dependencies, as hostfxr needs to load it as a component. -->
         <EnableDynamicLoading>true</EnableDynamicLoading>
-        <Version>$(WrenchGameLine).0-prerelease.1</Version>
+        <Version>$(WrenchGameLine).0</Version>
         <Version Condition="'$(WrenchPreviewVersion)' != ''">$(WrenchPreviewVersion)</Version>
     </PropertyGroup>
 
