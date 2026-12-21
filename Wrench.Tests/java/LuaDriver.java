@@ -14,12 +14,41 @@ public final class LuaDriver {
     private static final ArrayList<KahluaTable> challenges = new ArrayList<>();
     private static List<String> activeMods = List.of("PlainLuaMod", "WrenchTestMod", "WrenchFullTrustMod");
 
+    public static void main(String[] args) throws Exception {
+        setup("original option");
+        new Event("OnGameBoot").trigger(null, null, new Object[] {"hi", 42, null, new StringBuilder("sb")});
+        checkGlue();
+        new Event("OnTick").trigger(null, null, new Object[] {1.5});
+        new Event("OnMainMenuEnter").trigger(null, null, null);
+        trustFlow();
+        run();
+        callPatched("player0");
+        timedActions();
+        reload();
+        checkGlue();
+        callPatched("player1");
+        craftOnCreate("WrenchTest.OnCreate.MakePlate");
+        typedCall("Typed");
+        inventoryMenu();
+        modOptions();
+        timedActions();
+        timedActions();
+        vanillaClasses();
+        pzModLifecycle();
+    }
+
     /** A fresh Lua state, as PZ has after (re)loading its scripts. */
     public static void setup(String originalOption) {
         LuaManager.platform = new J2SEPlatform();
         LuaManager.thread = new KahluaThread();
         LuaManager.env = LuaManager.platform.newTable();
+        LuaManager.env.rawset("_G", LuaManager.env);
         var env = LuaManager.env;
+
+        env.rawset("MainScreen", table());
+        JavaFunction builder = (frame, n) -> frame.push(originalOption + " for " + frame.get(0));
+        env.rawset("LoadMainScreenPanelInt", builder);
+        env.rawset("originalBuilder", builder);
 
         env.rawset("addChallenge", (JavaFunction) (frame, n) -> {
             challenges.add((KahluaTable) frame.get(0));
@@ -524,7 +553,11 @@ public final class LuaDriver {
 
     /** Calls the patched functions the way PZ's UI code would. */
     public static void callPatched(String player) {
-        var menu = (KahluaTable) LuaManager.env.rawget("ContextMenuBuilder");
+        var env = LuaManager.env;
+        if (env.rawget("LoadMainScreenPanelInt") == env.rawget("originalBuilder"))
+            throw new AssertionError("Main menu builder was not wrapped");
+        System.out.println("main menu -> " + call(env, "LoadMainScreenPanelInt", player));
+        var menu = (KahluaTable) env.rawget("ContextMenuBuilder");
         System.out.println("createMenu -> " + call(menu, "createMenu", player));
         var tutorial = (KahluaTable) LuaManager.env.rawget("Tutorial1");
         System.out.println("lockDoor -> " + call(tutorial, "lockDoor", 131.0, 181.0, 0.0));
@@ -631,10 +664,13 @@ public final class LuaDriver {
         new Event("OnGameBoot").trigger(null, null, new Object[] {"hi", 42, null, new StringBuilder("sb")});
     }
 
-    public static void checkGlue() {
-        if (LuaManager.env.rawget("WrenchClosure") instanceof se.krka.kahlua.vm.LuaClosure closure
-                && closure.env() == LuaManager.env)
-            System.out.println("WrenchClosure installed in current state");
+    private static void checkGlue() {
+        var factory = LuaManager.env.rawget("WrenchClosure");
+        if (!(factory instanceof se.krka.kahlua.vm.LuaClosure closure))
+            throw new AssertionError("Expected WrenchClosure, got " + (factory == null ? "nil" : factory.getClass()));
+        if (closure.env() != LuaManager.env)
+            throw new AssertionError("WrenchClosure belongs to a stale Lua environment");
+        System.out.println("WrenchClosure installed in current state");
     }
 
     public static void run() {

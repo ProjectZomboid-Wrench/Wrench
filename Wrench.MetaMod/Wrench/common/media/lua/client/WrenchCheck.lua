@@ -2,7 +2,7 @@
 -- the main menu opens it is present exactly when the loader is installed.
 
 WrenchCheck = {}
-WrenchCheck.url = "https://github.com/LambdaSix/PZNet"
+WrenchCheck.url = "https://github.com/ProjectZomboid-Wrench/Wrench"
 -- PZ's openUrl and Steam overlay only open steamcommunity.com and Indie Stone sites, so the GitHub page can only be
 -- copied. Set this to the metamod's Workshop page once published, and the button opens that instead.
 WrenchCheck.workshopUrl = nil

@@ -20,12 +20,19 @@ internal static class LuaFunctions
     private static readonly Logger Log = Logging.Log.For("Wrench.Host");
     private static long _lastId;
 
-    // Entries are never removed: Lua may keep a function alive indefinitely, and there are few of them.
     public static long Register(ModInstance? mod, Delegate function)
     {
         var id = Interlocked.Increment(ref _lastId);
         Functions[id] = new BoundFunction(mod, function);
+        Log.Debug($"{mod?.Id ?? "Host"} registered function handle:{id}; {function.GetMethodInfo()}");
         return id;
+    }
+
+    [UnmanagedCallersOnly]
+    internal static void Release(IntPtr env, IntPtr cls, long id)
+    {
+        Log.Debug($"Releasing function handle:{id}");
+        Functions.TryRemove(id, out _);
     }
 
     [UnmanagedCallersOnly]

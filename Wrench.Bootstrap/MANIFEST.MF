@@ -1,0 +1,2 @@
+Premain-Class: io.pznet.wrench.boot.Bootstrap
+Main-Class: io.pznet.wrench.boot.Bootstrap

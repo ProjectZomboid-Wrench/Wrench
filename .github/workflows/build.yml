@@ -1,10 +1,12 @@
 name: Build Wrench loader
 
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
-        description: Create a GitHub Release for a stable version on main
+        description: Prepare a signed release draft for acceptance testing on main
         type: boolean
         default: false
 
@@ -30,6 +32,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Select release or isolated preview version
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ "$PUBLISH" == true ]]; then
+            version=$(dotnet msbuild Wrench.Host/Wrench.Host.csproj -getProperty:Version -p:Configuration=Release)
+            if [[ "$GITHUB_REF" != refs/heads/main || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Publish requires main and a stable X.Y.Z host version"
+              exit 1
+            fi
+          else
+            echo "WrenchPreviewVersion=0.0.$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+          fi
       - run: dotnet test Wrench.Host.Tests -c Release -p:ContinuousIntegrationBuild=true
       - run: dotnet test Wrench.Tests -c Release -p:ContinuousIntegrationBuild=true
       - name: Package the tested loader
@@ -47,11 +62,21 @@ jobs:
           ln -sT "$fixture/dist/mods" "$staging/wrench/mods"
           java --enable-native-access=ALL-UNNAMED -Dwrench.test.nodecision \
             -Dwrench.test.home="$staging/home" -Dwrench.test.pzmods="$fixture/pzmods" \
-            -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" Hello
+            -javaagent:"$staging/wrench/wrench-agent.jar" -cp "$fixture/classes" LuaDriver
+      - name: Test signed staging, rollback and bootstrap handoff
+        run: tools/test-bootstrap.sh "artifacts/Wrench-${{ steps.loader.outputs.version }}.zip"
+      - name: Build and verify both disposable installers
+        if: ${{ !inputs.publish }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis gcc-mingw-w64-x86-64
+          tools/build-preview.sh "$WrenchPreviewVersion"
       - uses: actions/upload-artifact@v4
         with:
-          name: Wrench-${{ steps.loader.outputs.version }}
-          path: artifacts/Wrench-*.zip
+          name: Wrench-${{ steps.loader.outputs.version }}${{ inputs.publish && '-release' || '-preview' }}
+          path: |
+            artifacts/Wrench-*.zip
+            artifacts/WrenchSetup*
           if-no-files-found: error
           compression-level: 0
 
@@ -63,14 +88,58 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
       - uses: actions/download-artifact@v4
         with:
-          name: Wrench-${{ needs.build.outputs.version }}
+          name: Wrench-${{ needs.build.outputs.version }}-release
           path: artifacts
-      - name: Create GitHub Release
+      - name: Prepare release build tools and pinned key
+        env:
+          PUBLIC_KEY: ${{ vars.WRENCH_RELEASE_PUBLIC_KEY }}
+        run: |
+          : "${PUBLIC_KEY:?Set WRENCH_RELEASE_PUBLIC_KEY before publishing}"
+          sudo apt-get update
+          sudo apt-get install -y nsis gcc-mingw-w64-x86-64
+          printf '%s\n' "$PUBLIC_KEY" > "$RUNNER_TEMP/release.pub"
+          mkdir -p Wrench.Agent/bin/Release/net10.0
+          unzip -j "artifacts/Wrench-${{ needs.build.outputs.version }}.zip" wrench/wrench-agent.jar -d Wrench.Agent/bin/Release/net10.0
+          tools/build-bootstrap.sh "$RUNNER_TEMP/release.pub"
+      - name: Sign the tested loader
+        env:
+          SIGNING_KEY: ${{ secrets.WRENCH_RELEASE_SIGNING_KEY }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          : "${SIGNING_KEY:?Set WRENCH_RELEASE_SIGNING_KEY in the publish environment}"
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          python3 tools/sign-release.py "artifacts/Wrench-$VERSION.zip" "$key"
+      - name: Bundle and check signed installers
+        run: |
+          tools/build-installers.sh "${{ needs.build.outputs.version }}"
+          tools/test-installers.sh
+      - name: Sign and verify release checksums
+        env:
+          SIGNING_KEY: ${{ secrets.WRENCH_RELEASE_SIGNING_KEY }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$SIGNING_KEY" > "$key"
+          tools/sign-checksums.sh "$key" "$RUNNER_TEMP/release.pub" "${{ needs.build.outputs.version }}"
+      - name: Create draft for clean-machine acceptance
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           gh release create "v$VERSION" "artifacts/Wrench-$VERSION.zip" \
+            artifacts/wrench.release artifacts/WrenchSetup.exe artifacts/WrenchSetup-linux-x64.tar.gz \
+            artifacts/SHA256SUMS artifacts/SHA256SUMS.sig --draft \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --generate-notes

@@ -49,7 +49,6 @@ public static unsafe class Entry
 
             runtime.FindSystemClass("io.pznet.wrench.WrenchNative")
                 .BeginRegisterNatives()
-                .Add("hello", "(Ljava/lang/String;)V", (delegate* unmanaged<IntPtr, IntPtr, IntPtr, void>)&Hello)
                 .Add("onLuaEvent", "(ILjava/lang/Object;Z)V",
                     (delegate* unmanaged<IntPtr, IntPtr, int, IntPtr, byte, void>)&LuaEventRouter.OnLuaEvent)
                 .Add("onLuaEventBatch", "(I[Ljava/lang/Object;)V",
@@ -58,9 +57,10 @@ public static unsafe class Entry
                     (delegate* unmanaged<IntPtr, IntPtr, long, IntPtr, IntPtr>)&LuaFunctions.Invoke)
                 .Add("onPermissionDecision", "(Ljava/lang/String;Z)V",
                     (delegate* unmanaged<IntPtr, IntPtr, IntPtr, byte, void>)&PermissionPrompt.OnPermissionDecision)
+                .Add("releaseFunction", "(J)V",
+                    (delegate* unmanaged<IntPtr, IntPtr, long, void>)&LuaFunctions.Release)
                 .Complete();
             PermissionPrompt.Initialize(runtime);
-            ReportToAgent(runtime);
 
             LuaBridge.Initialize(runtime);
             JavaClassNames.Initialize(runtime);
@@ -75,11 +75,13 @@ public static unsafe class Entry
             var mods = ModLoader.LoadAll(ModsDirectory());
             Log.Info($"{mods.Count} Wrench-local mod(s) loaded");
             // First: OnGameBoot follows every Lua reload, and objects from the old state must be let go before mods run.
+            LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, LuaBridge.Instance.ReleaseWrapped);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, Zomboid.Lua.LuaClass.ReleaseStale);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, AnnounceToLua);
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot, () => PzMods.Sync(LuaBridge.Instance));
             LuaEventRouter.AddHostHook(LuaEvents.OnGameBoot,
                 () => MainMenuVersion.Install($"Wrench {Version} ({RuntimeInformation.FrameworkDescription})"));
+            ReportToAgent(runtime);
             return Attached;
         }
         catch (Exception e)
@@ -91,7 +93,7 @@ public static unsafe class Entry
 
     // Lets Lua (notably the Wrench PZ metamod) detect the loader. Host hooks run before Lua's own OnGameBoot callbacks.
     private static void AnnounceToLua() =>
-        LuaBridge.Instance.SetHostGlobal("WrenchHost", new Dictionary<string, object?> { ["version"] = Version });
+        LuaApi.ForHost.SetGlobal("WrenchHost", new Dictionary<string, object?> { ["version"] = Version });
 
     // Lets the agent's splash say which host it's running.
     private static void ReportToAgent(JavaRuntime runtime)
@@ -118,21 +120,12 @@ public static unsafe class Entry
         (_vm ?? throw new InvalidOperationException("Wrench.Host isn't attached to a JVM")).GetOrAttachEnv(asDaemon: true);
 
     // Beside host/ in the shipped layout: wrench/{wrench-agent.jar, host/, mods/, runtime/}.
-    private static string ModsDirectory() =>
-        Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(Entry).Assembly.Location)!, "..", "mods"));
-
-    [UnmanagedCallersOnly]
-    private static void Hello(IntPtr env, IntPtr cls, IntPtr message)
+    private static string ModsDirectory()
     {
-        var jEnv = JNIEnv.ForHandle(new _JNIEnv(env));
-        try
-        {
-            Log.Info($"hello {jEnv.AsString(new _JString(message))}");
-        }
-        catch (Exception e)
-        {
-            ThrowToJava(jEnv, e);
-        }
+        var agent = new DirectoryInfo(Path.GetDirectoryName(typeof(Entry).Assembly.Location)!).Parent!;
+        // Keep local mods outside the immutable versions/<version>/ payload.
+        var root = agent.Parent?.Name == "versions" ? agent.Parent.Parent! : agent;
+        return Path.Combine(root.FullName, "mods");
     }
 
     // Exceptions must not unwind through native frames; re-raise them on the Java side instead.
